@@ -4,12 +4,13 @@
    on the ceiling have it for a floor. A bay is one length of it: a floor, a ceiling, two
    walls of rooms and an arch. Which rooms stand where comes from the seed and the bay's
    number, and the numbers never run out, so nothing repeats. */
-import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.11.0';
-import { Z, zone } from './build.js?v=2.11.0';
-import { FIG } from './accrete.js?v=2.11.0';
-import { ODDITIES, WALKERS, CRITTERS } from './critters.js?v=2.11.0';
-import { trail, snakeSkin } from './snakes.js?v=2.11.0';
-import { DOOR, PORTAL, surround, axes, leafAt } from './doors.js?v=2.11.0';
+import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.12.0';
+import { Z, zone } from './build.js?v=2.12.0';
+import { FIG } from './accrete.js?v=2.12.0';
+import { ODDITIES, WALKERS, CRITTERS } from './critters.js?v=2.12.0';
+import { face } from './faces.js?v=2.12.0';
+import { trail, snakeSkin } from './snakes.js?v=2.12.0';
+import { DOOR, PORTAL, surround, axes, leafAt } from './doors.js?v=2.12.0';
 
 const UP = [0, 1, 0], I3 = [[1, 0, 0], UP, [0, 0, 1]], IN = [-1, 0, 0];
 export const BAY = 1.6, WIDE = 1.1, HIGH = 1.1;
@@ -18,7 +19,7 @@ const KX = .23, KY = .17;                                         // how fast it
 /* rooms, as openings in the wall: z from, to, floor, ceiling, how deep */
 const ROOMS = {
   big: [[-.56, .56, .035, .93, 1.08]], duplex: [[-.56, .56, .035, .49, .62], [-.56, .56, .58, 1.035, .62]], stairs: [[-.54, .54, .035, .98, 1.12]],
-  cubby: [0, 1, 2].flatMap(i => [0, 1].map(j => [-.66 + i * .46, -.26 + i * .46, .07 + j * .5, .47 + j * .5, .34])), door: [], den: [], gate: [[-DOOR.w, DOOR.w, 0, DOOR.h, .30]], doll: [[-.62, .62, .09, .60, .46]]
+  cubby: [0, 1, 2].flatMap(i => [0, 1].map(j => [-.66 + i * .46, -.26 + i * .46, .07 + j * .5, .47 + j * .5, .34])), door: [], den: [], masks: [[-.335, .335, .145, .985], [-.75, -.47, .36, .74], [.47, .75, .36, .74]], gate: [[-DOOR.w, DOOR.w, 0, DOOR.h, .30]], doll: [[-.62, .62, .09, .60, .46]]
 };
 const TINY = .27;                                                 // the doll's house: how big the hall in it is
 const KINDS = [['big', .30], ['duplex', .25], ['cubby', .22], ['door', .12], ['stairs', .11]];
@@ -63,7 +64,8 @@ export function hallParts(kit, doubleStairs) {
     for (let i = 0; i + 1 < zs.length; i++) for (let j = 0; j + 1 < ys.length; j++) { const c = (zs[i] + zs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; if (holes.some(h => c > h[0] && c < h[1] && y > h[2] && y < h[3])) continue; patch(B, [0, ys[j], zs[i]], ZZ, UP, zs[i + 1] - zs[i], ys[j + 1] - ys[j], y < .15 ? zW[0] : y > HIGH - .07 ? zW[2] : zW[1], y > .15 && y < HIGH - .07 ? 8.75 : 13); }
     if (kind === 'gate') { surround(q); patch(B, [.012, 0, -DOOR.w], ZZ, UP, DOOR.w * 2, DOOR.h, zone(PORTAL, 1), 1); for (const s of [1, -1]) { put('eyeball', [-.012, .92, s * .44], ZZ, IN, [0, -1, 0], .062, { tile: 1 }); ey.unshift(.5); put('gear20', [-.006, .55, s * .47], ZZ, IN, [0, -1, 0], .085); put('port', [-.006, .28, s * .47], ZZ, IN, [0, -1, 0], .07); } ey.unshift(.5); }
     if (kind === 'doll') { put('cube', [.23, .095, 0], ...I3, [.21, .012, .60], { tile: 1 }); for (const s of [1, -1]) { put('column', [-.02, .08, s * .665], ...I3, [.024, .54 / 3.96, .024], { tile: 1 }); put('ball', [-.03, .655, s * .665], ...I3, .030, { house: 3 }); put('eyeball', [-.012, .82, s * .36], ZZ, IN, [0, -1, 0], .07, { tile: 1 }); ey.push(.5); } put('sun', [-.01, .82, 0], ZZ, IN, [0, -1, 0], .12); for (const s of [1, -1]) put('gear20', [-.006, .80, s * .17], ZZ, IN, [0, -1, 0], .055); }
-    if (kind !== 'gate') holes.forEach(([z0, z1, y0, y1, d], k) => {
+    if (kind === 'masks') { face(q, [-.001, .565, 0], IN, UP, .435, ey, [.335 / .435, .42 / .435]); for (const s of [1, -1]) { face(q, [-.001, .55, s * .61], IN, UP, .19, ey, [.14 / .19, .19 / .19]); put('gear20', [-.006, .22, s * .61], ZZ, IN, [0, -1, 0], .09); put('port', [-.006, .90, s * .61], ZZ, IN, [0, -1, 0], .085); } }
+    if (kind !== 'gate' && kind !== 'masks') holes.forEach(([z0, z1, y0, y1, d], k) => {
       const m = kind === 'cubby' ? 0 : .05, a = z0 - m, L = z1 - z0 + 2 * m, h = y1 - y0, paper = zone(Z.ORN, zk()), over = kind === 'duplex' && k ? 1 : 0, T = kind === 'cubby' ? 11 : 7.5;
       patch(B, [d, y0, a], ZZ, UP, L, h, paper, T); patch(B, [0, y0, a], ZZ, X, L, d, zone(over ? Z.BAND : Z.ORN, zk()), 9); patch(B, [0, y1, a], X, ZZ, d, L, zone(over ? Z.ORN : Z.BAND, zk()), 9); patch(B, [0, y0, a + L], UP, X, h, d, paper, T); patch(B, [0, y0, a], X, UP, d, h, paper, T);
       const t = kind === 'cubby' ? .012 : .02, c = (z0 + z1) / 2, e = (y0 + y1) / 2; for (const v of [y0, y1]) put('cube', [0, v, c], ...I3, [t * 1.3, t, (z1 - z0) / 2 + t], { tile: 1 }); for (const v of [z0, z1]) { put('cube', [0, e, v], ...I3, [t * 1.3, h / 2, t], { tile: 1 }); if (kind !== 'cubby') for (const u of [y0, y1]) put('medal', [-t * 1.3, u, v], ZZ, IN, UP, t * 1.7); }
@@ -82,7 +84,7 @@ export function hallParts(kit, doubleStairs) {
       if (kind === 'stairs') { const P = []; for (let i = 0; i <= 200; i++) { const u = i / 200, r = u * Math.PI * 2 * 1.12 + 2.2; P.push([.55 + Math.sin(r) * .36, y0 + .05 + u * (h - .13), c + Math.cos(r) * .36]); } doubleStairs(q, P, .10, .16); put('column', [.55, y0, c], ...I3, [.07, h / 3.96, .07], { tile: 1 }); put('eyeball', [.55, y0 + .30, c], ZZ, IN, [0, -1, 0], .13, { tile: 1 }); ey.push(.6); }
     });
     /* the piers between the rooms: pipes, dials, and little ledges with someone on them */
-    if (kind !== 'cubby' && kind !== 'den' && kind !== 'doll') for (const s of [1, -1]) { const c = s * .685; for (const o of [-.055, .055]) put('rodm', [-.012, HIGH / 2, c + o], ...I3, [.009, HIGH / 2, .009], { tile: 1 });
+    if (kind !== 'cubby' && kind !== 'den' && kind !== 'doll' && kind !== 'masks') for (const s of [1, -1]) { const c = s * .685; for (const o of [-.055, .055]) put('rodm', [-.012, HIGH / 2, c + o], ...I3, [.009, HIGH / 2, .009], { tile: 1 });
       for (let i = 0; i < 6; i++) { const y = .17 + i * .145, id = R.pick(['gauge', 'port', 'sun', 'gear20', 'housing', 'medal', 'ledge', 'ledge', 'eye']); if (id === 'eye') { put('eyeball', [-.008, y, c], ZZ, IN, [0, -1, 0], .045, { tile: 1 }); ey.push(.5); } else if (id === 'ledge') { const v = i > 2 ? -1 : 1, M = v < 0 ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null; put('dome', [-.03, y - v * .035, c], [1, 0, 0], [0, -v, 0], [0, 0, -v], .042); put('cube', [-.035, y - v * .03, c], ...I3, [.04, .006, .06], { tile: 1 }); who('sit', v < 0 ? [-.035, -(y + .024), -c] : [-.035, y - .024, c], IN, null, M); i += v > 0 ? 1 : 0; } else put(id, [-.004, y, c], ZZ, IN, [0, -1, 0], id === 'housing' ? .04 : .052); } }
     if (kind === 'door') {
       const panel = (z0, y0, a, b, t) => put('cube', [-.006, y0 + b, z0], ...I3, [t, b, a], { tile: 1 });
@@ -111,7 +113,7 @@ export function hallParts(kit, doubleStairs) {
       put('lantern', [s * (w2 - .13), HIGH - .035, 0], ...I3, .042, { house: 3 }); put('lantern', [s * (w2 - .13), .035, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1], .042, { house: 3 }); }
     return q.done(true);
   };
-  return { gate: [wall(291, 'gate')], doll: [wall(292, 'doll')], den: [wall(281, 'den')], crawl: [floor(204, false, 1), floor(205, false, 2), floor(206, false, 3)], floor: [floor(201), floor(202), floor(203)], pit: [floor(211, true)], arch: [arch(221)], big: [wall(231, 'big'), wall(232, 'big')], duplex: [wall(241, 'duplex'), wall(242, 'duplex')], cubby: [wall(251, 'cubby'), wall(252, 'cubby'), wall(253, 'cubby')], door: [wall(261, 'door')], stairs: [wall(271, 'stairs')] };
+  return { gate: [wall(291, 'gate')], doll: [wall(292, 'doll')], den: [wall(281, 'den')], masks: [wall(283, 'masks')], crawl: [floor(204, false, 1), floor(205, false, 2), floor(206, false, 3)], floor: [floor(201), floor(202), floor(203)], pit: [floor(211, true)], arch: [arch(221)], big: [wall(231, 'big'), wall(232, 'big')], duplex: [wall(241, 'duplex'), wall(242, 'duplex')], cubby: [wall(251, 'cubby'), wall(252, 'cubby'), wall(253, 'cubby')], door: [wall(261, 'door')], stairs: [wall(271, 'stairs')] };
 }
 
 /* an object standing in the hall: columns of its matrix, scaled. f: which way it looks, v: -1 hangs from above */
@@ -135,14 +137,14 @@ export class Hall {
     else { let t = h(1); for (const [k, w] of KINDS) { t -= w; if (t <= 0) { kind = k; break; } if (k === 'stairs') kind = 'big'; } const f = [-side, 0, 0];
       if (kind === 'big') lives(this.pick(h(2)), .215, f, 1, [side * (w2 + .55), .035, 0], h(3) < .75 ? 0 : 3);
       if (kind === 'duplex') { lives(this.pick(h(2)), .112, f, 1, [side * (w2 + .33), .035, 0], 0); lives(this.pick(h(4)), .112, f, -1, [side * (w2 + .33), 1.035, 0], 0); } }
-    c = { kind, out, v: h(7), snake: h(9), tint: 1 + Math.floor(h(8) * 60000) }; this.memo.set(key, c); return c;
+    c = { kind, out, v: h(7), snake: h(9), mask: h(10), tint: 1 + Math.floor(h(8) * 60000) }; this.memo.set(key, c); return c;
   }
   bend(z, twist, bend) { return { twist: twist * .5, mid: HIGH / 2, amp: bend * 1.5, px: z * KX % (Math.PI * 2) + 1, py: z * KY % (Math.PI * 2) }; }
   /* what the drawing does to a point, for finding out what can be seen */
   bent(b) { const cx = Math.cos(b.px), sx = Math.sin(b.px), cy = Math.cos(b.py), sy = Math.sin(b.py); return (x, y, z) => { const a = b.twist * z, c = Math.cos(a), s = Math.sin(a); y -= b.mid; return [c * x - s * y + b.amp * (Math.sin(b.px + KX * z) - sx - KX * z * cx), s * x + c * y + b.mid + b.amp * .8 * (Math.sin(b.py + KY * z) - sy - KY * z * cy), z]; }; }
   /* every piece of bay j, about [0, 0, zr]. over: the building upside down. put(W, matrix, middle, radius, options) */
   pieces(W, seed, j, zr, o, put) {
-    const { snakes = .5, over = false, doors = true, dolls = true } = o, z = j * BAY - zr, one = (L, v) => L[Math.min(L.length - 1, Math.floor(v * L.length))], crawls = c => c.snake >= snakes ? c.kind : c.kind === 'cubby' ? 'den' : c.kind === 'floor' ? 'crawl' : c.kind;
+    const { faces = 0, snakes = .5, over = false, doors = true, dolls = true } = o, z = j * BAY - zr, one = (L, v) => L[Math.min(L.length - 1, Math.floor(v * L.length))], crawls = c => (c.kind === 'cubby' || c.kind === 'door') && c.mask < faces ? 'masks' : c.snake >= snakes ? c.kind : c.kind === 'cubby' ? 'den' : c.kind === 'floor' ? 'crawl' : c.kind;
     const mat = (c, t) => ({ M: new Float32Array([...c[0], 0, ...c[1], 0, ...c[2], 0, ...t, 1]), inv: q => { const d = [q[0] - t[0], q[1] - t[1], q[2] - t[2]]; return c.map(a => dot(a, d)); } }), R0 = I3, turned = v => [-v[0], HIGH - v[1], v[2]];
     /* turned over about the middle of the hall */
     const lay = over ? (w, m, p, r, q) => { const M = m.M.slice(); for (const k of [0, 1, 4, 5, 8, 9, 12, 13]) M[k] = -M[k]; M[13] += HIGH; put(w, { M, inv: m.inv && (v => m.inv(turned(v))) }, turned(p), r, q); } : put;
@@ -156,7 +158,7 @@ export class Hall {
   scene(W, o) {
     const { seed, at, view, twist, bends, eye, doors: dl, openOf, leaf, sea, t, over } = o, B = this.bend(at[2], twist, bends), go = this.bent(B), items = [], { f, X, Y, fov, aspect } = view, tn = Math.tan(fov * Math.PI / 360), ty = Math.hypot(1, tn), tx = Math.hypot(1, tn * aspect), j0 = Math.round(at[2] / BAY);
     const eyes = [{ eye, f, X, Y }, ...(o.past || [])], see = (w, m, p, r, o) => { const e = go(...p), D = Math.hypot(e[0] - eye[0], e[1] - eye[1], e[2] - eye[2]), seen = D < r * 1.1 || eyes.some(v => { const d = [e[0] - v.eye[0], e[1] - v.eye[1], e[2] - v.eye[2]], q = dot(d, v.f); return !(q < -r || Math.abs(dot(d, v.X)) - q * tn * aspect > r * tx || Math.abs(dot(d, v.Y)) - q * tn > r * ty); }), sun = o.sun && Math.abs(p[2]) < 5; if (seen || sun) items.push({ W: w, dist: seen ? Math.max(.05, D - r) : Math.max(1, D - r), scale: 1, out: !seen, even: true, ...m, ...o, sun }); return seen ? D : 1e9; };
-    const ways = { snakes: o.snakes, over, doors: dl.length > 0, dolls: o.dolls !== false }, x = -at[0], shift = (m, p, r, q, w) => { const M = m.M; M[12] += x; return see(w, { M, inv: m.inv && (v => m.inv([v[0] - x, v[1], v[2]])) }, [p[0] + x, p[1], p[2]], r, q); }, minis = [];
+    const ways = { faces: o.faces, snakes: o.snakes, over, doors: dl.length > 0, dolls: o.dolls !== false }, x = -at[0], shift = (m, p, r, q, w) => { const M = m.M; M[12] += x; return see(w, { M, inv: m.inv && (v => m.inv([v[0] - x, v[1], v[2]])) }, [p[0] + x, p[1], p[2]], r, q); }, minis = [];
     for (let j = j0 - 11; j <= j0 + 11; j++) this.pieces(W, seed, j, at[2], ways, (w, m, p, r, q) => { const d = q.door ? dl.find(e => e.j === j) : null; const D = shift(m, p, r, d ? { ...q, gate: openOf(d) > 0 ? 1 : 0 } : q, w); if (q.doll && D < 7) minis.push([j, q.doll]); });
     for (const d of dl) if (Math.abs(d.j - j0) < 8) { const p = [d.p[0] + x, 0, d.p[2] - at[2]]; see(leaf[d.to.length & 1], { M: leafAt(d.R, p, openOf(d)) }, [p[0], .4, p[2]], .7, { tint: 20 + d.to.length }); }
     /* the hall in the hall: three bays of it, open towards us, with the traveller in it and the same room again */

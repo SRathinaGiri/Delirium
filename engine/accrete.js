@@ -3,12 +3,12 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.11.0';
-import { Builder, Z, zone } from './build.js?v=2.11.0';
-import { outline } from './host.js?v=2.11.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.11.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.11.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.11.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.12.0';
+import { Builder, Z, zone } from './build.js?v=2.12.0';
+import { outline } from './host.js?v=2.12.0';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.12.0';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.12.0';
+import { route, fixed, coilSkin } from './coils.js?v=2.12.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 export const FIG = .205, RISE = .052, RUN = .072;
@@ -27,7 +27,11 @@ export function poser(parts, actors) {
       const D = byName[a.part], o = a.i * 20, go = a.rank < share; let p = null, f = a.f, ph = 0, mode = 0, up = UP;
       if (a.path) {
         const L = a.path.length - 1, still = !go; mode = a.gait || 1;
-        if (still) { p = a.side ? mad(a.path[a.at], a.side[a.at], .72 * a.hw) : a.path[a.at]; ph = 1.2; if (a.ups) up = a.ups[a.at]; }
+        if (a.loop) {
+          /* round and round: out at the end is in at the beginning. One more point before, two after, so that nobody jerks at the seam */
+          const N = a.loop, v = go ? t * PACE : 0, s = (((a.dir > 0 ? a.at + v : a.at - v) % N) + N) % N, i = 1 + Math.min(N - 1, Math.floor(s)), k = s + 1 - i, A = a.path[i], Bq = a.path[i + 1]; p = lerp3(A, Bq, k); p[1] = mix(A[1], Bq[1], ease(clamp((k - .08) / .42, 0, 1)));
+          const d = [0, 1, 2].map(j => mix(Bq[j] - a.path[i - 1][j], a.path[i + 2][j] - A[j], k)), y = Math.atan2(d[0], d[2]) + (a.dir > 0 ? 0 : Math.PI); f = [Math.sin(y), 0, Math.cos(y)]; ph = s * Math.PI * (a.dir > 0 ? 1 : -1);
+        } else if (still) { p = a.side ? mad(a.path[a.at], a.side[a.at], .72 * a.hw) : a.path[a.at]; ph = 1.2; if (a.ups) up = a.ups[a.at]; }
         else {
           const u0 = a.dir > 0 ? a.at : 2 * L + TURN - a.at, [s, h] = there(u0 + t * PACE * (a.pace || 1), L), i = Math.min(L - 1, Math.floor(s)), k = s - i, A = a.path[i], Bq = a.path[i + 1];
           p = lerp3(A, Bq, k); const e = Bq[1] > A[1] ? ease(clamp((k - .08) / .42, 0, 1)) : ease(clamp((k - .5) / .42, 0, 1)); if (a.side) p[1] = mix(A[1], Bq[1], e); if (a.ups) up = norm(lerp3(a.ups[i], a.ups[i + 1], k));
