@@ -1,23 +1,23 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.12.0';
-import { buildParts } from './engine/parts.js?v=2.12.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.12.0';
-import { grow } from './engine/accrete.js?v=2.12.0';
-import { PALETTES } from './engine/palette.js?v=2.12.0';
-import { createRenderer } from './engine/render.js?v=2.12.0';
-import { faceRing } from './engine/faces.js?v=2.12.0';
-import { moments } from './engine/render.js?v=2.12.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.12.0';
-import { course } from './engine/path.js?v=2.12.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.12.0';
-import { Keys } from './ui/keys.js?v=2.12.0';
-import { Trip } from './engine/trip.js?v=2.12.0';
-import { Sea } from './engine/sea.js?v=2.12.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.12.0';
-import { Ear } from './engine/sound.js?v=2.12.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.12.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.12.1';
+import { buildParts } from './engine/parts.js?v=2.12.1';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.12.1';
+import { grow } from './engine/accrete.js?v=2.12.1';
+import { PALETTES } from './engine/palette.js?v=2.12.1';
+import { createRenderer } from './engine/render.js?v=2.12.1';
+import { faceRing } from './engine/faces.js?v=2.12.1';
+import { moments } from './engine/render.js?v=2.12.1';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.12.1';
+import { course } from './engine/path.js?v=2.12.1';
+import { deepCourse, isView } from './engine/deep.js?v=2.12.1';
+import { Keys } from './ui/keys.js?v=2.12.1';
+import { Trip } from './engine/trip.js?v=2.12.1';
+import { Sea } from './engine/sea.js?v=2.12.1';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.12.1';
+import { Ear } from './engine/sound.js?v=2.12.1';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.12.1';
 
-const VERSION = '2.12.0', $ = id => document.getElementById(id);
+const VERSION = '2.12.1', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
