@@ -4,11 +4,11 @@
    are towers. Nothing here is a trick of the drawing: the rooms really are that big.
    A room is 1.3 wide, 1 high and 1.9 long, times its size; it lies along z with its
    floor at y = 0, and 1 is the size that suits the traveller. */
-import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.12.0';
-import { Z, zone } from './build.js?v=2.12.0';
-import { FIG, RUN } from './accrete.js?v=2.12.0';
-import { face } from './faces.js?v=2.12.0';
-import { WALKERS } from './critters.js?v=2.12.0';
+import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.12.1';
+import { Z, zone } from './build.js?v=2.12.1';
+import { FIG, RUN } from './accrete.js?v=2.12.1';
+import { face } from './faces.js?v=2.12.1';
+import { WALKERS } from './critters.js?v=2.12.1';
 const UP = [0, 1, 0], X = [1, 0, 0], ZZ = [0, 0, 1], I3 = [X, UP, ZZ], O = { tile: 1 };
 export const HX = .65, HY = 1, LONG = 1.9, GAP = .10, HOLE = { w: .11, h: .245 };
 const SMALL = .32, BIG = 8, SIZES = [1, BIG, SMALL, 1, SMALL, BIG], KINDS = [SMALL, 1, BIG];
@@ -55,7 +55,7 @@ function aliceParts(kit) {
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) { const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; if (Math.abs(x) < w && y < h) continue; const door = big && Math.abs(x) < dw && y < dh; patch(B, [xs[i + 1], ys[j], 0], [-1, 0, 0], UP, xs[i + 1] - xs[i], ys[j + 1] - ys[j], door ? leaf : y < .16 * s ? band : y > .88 * s ? top : wall, (door ? 9 : y < .16 * s || y > .88 * s ? 9 : 5.6) / s); }
     /* a door as big as the room, which nobody opens: the small one is cut into its foot */
     if (big) { const t = .02 * s; for (const v of [1, -1]) { put('cube', [v * (dw + t), dh / 2, -t * .5], ...I3, [t, dh / 2, t], O); put('ball', [v * (dw + t), dh + t * 2.6, -t * .5], ...I3, t * 1.3, { house: 3 }); for (const [y, b] of [[.47, .11]]) put('cube', [v * .10 * s, y * s, -.004 * s], ...I3, [.075 * s, b * s, .010 * s], O); } put('cube', [0, dh + t * .6, -t * .5], ...I3, [dw + t * 2, t * .7, t], O); put('sun', [0, dh + .095 * s, -.004 * s], [-1, 0, 0], [0, 0, -1], [0, -1, 0], .075 * s); put('ball', [.17 * s, .33 * s, -.026 * s], ...I3, .016 * s, { house: 3 }); }
-    /* the way through */ const r = .016; for (const v of [1, -1]) { put('cube', [v * (w + r), h / 2, GAP / 2 - .004], ...I3, [r, h / 2, GAP / 2 + .014], O); put('column', [v * (w + .028), 0, -.020], ...I3, [.013, h / 3.96, .013], O); } put('cube', [0, h + r * .7, GAP / 2 - .004], ...I3, [w + r * 2.4, r * .7, GAP / 2 + .018], O); put('cube', [0, -.004, GAP / 2], ...I3, [w + r, .006, GAP / 2 + .01], O); if (s >= 1) { put('eyeball', [0, h + .050, -.014], [-1, 0, 0], [0, 0, -1], [0, -1, 0], .030, O); for (const v of [1, -1]) put('gear12', [v * .07, h + .034, -.008], [-1, 0, 0], [0, 0, -1], [0, -1, 0], .028); }
+    /* the way through. Each of the two rooms lines its own half of it: two linings in the same place would flicker */ const r = .016, lining = e => [(GAP / 2 - e) / 2, (GAP / 2 + e) / 2], [jz, jd] = lining(.018), [lz, ld] = lining(.022), [sz, sd] = lining(.010); for (const v of [1, -1]) { put('cube', [v * (w + r), h / 2, jz], ...I3, [r, h / 2, jd], O); put('column', [v * (w + .028), 0, -.020], ...I3, [.013, h / 3.96, .013], O); } put('cube', [0, h + r * .7, lz], ...I3, [w + r * 2.4, r * .7, ld], O); put('cube', [0, -.002, sz], ...I3, [w + r, .006, sd], O); if (s >= 1) { put('eyeball', [0, h + .050, -.014], [-1, 0, 0], [0, 0, -1], [0, -1, 0], .030, O); for (const v of [1, -1]) put('gear12', [v * .07, h + .034, -.008], [-1, 0, 0], [0, 0, -1], [0, -1, 0], .028); }
     const g = q.done(true); g.eyeWide = [.6]; return g; };
   return { shell: shell(601), stuff: stuff(602), end: KINDS.map((s, i) => end(611 + i, s)) };
 }

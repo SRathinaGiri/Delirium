@@ -62,6 +62,7 @@ Tests: `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/
 
 ## Changelog
 
+- **2.12.1** — Fix: the doorways in the **Alice hallway** no longer flicker between two patterns.
 - **2.12.0** — Five new ways to lose your bearings: an **Endless staircase** that always goes up and still brings you back, an **Alice hallway** where every door makes you bigger or smaller, a **Tiny planet** you can turn inside out, **Echo trails** behind everything that moves, and **hollow faces** that seem to turn and watch you. Ten new looks show them off.
 - **2.11.0** — Keyframes now work in the **Fractal world**: fly through the rooms, press K wherever you like the view, and the camera finds its own smooth way through every doorway between them. Save it as a video like any other move.
 - **2.10.0** — A **Fractal world** to fly through: every doorway leads to the same kind of room, only smaller, without end. **Smeared time** wrings whatever turns like taffy, and the new **Trip dial** takes everything from calm to gone with one slider. Five new looks show them off.
