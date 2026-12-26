@@ -5,10 +5,10 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.11.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.11.0';
-import { rgb } from './palette.js?v=2.11.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.11.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.12.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.12.0';
+import { rgb } from './palette.js?v=2.12.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.12.0';
 
 const TAU = Math.PI * 2;
 const HEAD = `#version 300 es
@@ -53,7 +53,7 @@ int frac(int m,uint s,int kind){ if(h1(s,31u)>=uFrac) return m; float r=h1(s,33u
 const VS = HEAD + COMMON + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; layout(location=3) in float aZ;
 layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 i3; layout(location=8) in vec4 i4;
-uniform mat4 uVP, uG[6], uM; uniform float uT, uGrow, uMorph; uniform int uPass, uOwn; uniform float uTile; uniform uint uTint; uniform vec2 uBend; uniform vec3 uWarp; uniform vec4 uHall; uniform vec2 uWind; uniform float uSea; uniform mat4 uPast[10]; uniform vec3 uSmear;
+uniform mat4 uVP, uG[6], uM; uniform float uT, uGrow, uMorph; uniform int uPass, uOwn; uniform float uTile; uniform uint uTint; uniform vec2 uBend; uniform vec3 uWarp; uniform vec4 uHall; uniform vec2 uWind; uniform float uSea; uniform mat4 uPast[10]; uniform vec3 uSmear; uniform float uBall; uniform vec4 uRing, uEcho; uniform vec2 uRing2;
 layout(location=9) in vec3 aM;
 out vec3 vW, vN, vL, vP, vQ, vB; out vec2 vU, vA; flat out float vE;
 /* melt and breathe, in the space of one object standing on y = -1.5 */
@@ -67,9 +67,15 @@ vec3 warp(vec3 p){
   } return p; }
 /* the ground can curl up and over: along the way (y) or across it (x) */
 vec3 curl(vec3 p,out vec2 a){ a=uBend*p.xz;
+  /* a little planet, or with a bend the other way the inside of a hollow one. Shapes stay true and only get smaller with distance */
+  if(uBall!=0.){ float r=length(p.xz), t=r*uBall*.5, l=1./(1.+t*t); a=r>1e-5?p.xz/r*2.*atan(t):vec2(0.); return vec3(p.xz*l*(1.+p.y*l*uBall),p.y*l*l*(1.-t*t)-.5*uBall*r*r*l).xzy; }
   /* a hallway: it turns about its middle like a corkscrew, and wanders */
   if(uHall.w>0.){ float t=uHall.x*p.z, c=cos(t), s=sin(t), z=p.z; vec2 k=vec2(.23,.17)*z, q=vec2(p.x,p.y-uHall.y); a=vec2(t,0.); p.xy=vec2(c*q.x-s*q.y,s*q.x+c*q.y+uHall.y)+uHall.z*vec2(1.,.8)*(sin(uWind+k)-sin(uWind)-k*cos(uWind)); return p; }
   if(uBend.y>0.){ float R=1./uBend.y, q=R-p.y; p=vec3(p.x,R-q*cos(a.y),q*sin(a.y)); } if(uBend.x>0.){ float R=1./uBend.x, q=R-p.y; p=vec3(q*sin(a.x),R-q*cos(a.x),p.z); } return p; }
+/* stairs that close on themselves. They are built as a flight that rises all the way round; here the climb is let out again
+   on the far side, so that it always goes up where the traveller stands and still comes back to where it began */
+float around(vec2 q){ bool s=abs(q.x)>=abs(q.y); float r=s?q.y/q.x:-q.x/q.y; return ((s?(q.x>0.?0.:2.):(q.y>0.?1.:3.))+.5+.5*r)*.25; }
+vec3 ring(vec3 p){ float u=around(p.xz-uRing.xy), y=p.y-uRing2.x*u; p.y=y-uRing2.x*floor(y/uRing2.x+.5)+uRing.w*sin((u-uRing.z)*6.2831853)+uRing2.y; return p; }
  flat out vec3 vC[6]; flat out ivec4 vK; flat out vec3 vS;
 /* figures bend here: hips, knees, shoulders and elbows, from where a point sits on the body */
 void swing(inout vec3 p,inout vec3 n,float y0,float z0,float a){ float c=cos(a), s=sin(a); vec2 q=vec2(p.y-y0,p.z-z0); p.yz=vec2(y0+q.x*c+q.y*s,z0+q.y*c-q.x*s); n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s); }
@@ -115,7 +121,10 @@ void main(){
   vec3 q0=(G*vec4(c0*p.x+c1*p.y+c2*p.z+t,1.)).xyz, w0=q0, nn=mat3(G)*(c0*n.x/dot(c0,c0)+c1*n.y/dot(c1,c1)+c2*n.z/dot(c2,c2));
   if(uWarp.x+uWarp.y>0.){ vec3 m=normalize(nn), t1=normalize(cross(m,abs(m.y)<.9?vec3(0,1,0):vec3(1,0,0))), t2=cross(m,t1); w0=warp(q0); nn=cross(warp(q0+t1*.02)-w0,warp(q0+t2*.02)-w0); }
   if(uSea>0.&&uHall.w<=0.&&int(aZ)/65536==8){ float k=uSea*.13*smoothstep(.7,2.1,length(q0.xz)); w0+=k*vec3(sin(uT*.8+q0.y*1.7+q0.x),.4*sin(uT*.6+q0.x*2.),cos(uT*.7+q0.y*1.5+q0.z)); }
-  vec4 w=uM*vec4(w0,1.); vW=w.xyz; vec3 bw=curl(vW,vA); vB=bw; gl_Position=uVP*vec4(uPass==0?vW:bw,1.); vP=q0; vQ=nn;
+  vec4 w=uM*vec4(w0,1.); if(uRing2.x>0.) w.xyz=ring(w.xyz);
+  /* an echo: it swells about its own feet and drifts off the way its head points */
+  if(uEcho.x>0.){ vec3 o=(uM*vec4(uOwn==2?vec3(0.,q0.y,0.):(G*vec4(t,1.)).xyz,1.)).xyz; if(uRing2.x>0.) o=ring(o); vec3 up=uOwn==2?vec3(0.):mat3(uM)*c1*uEcho.z; w.xyz=o+(w.xyz-o)*uEcho.y+up+uEcho.w*length(up)*vec3(sin(float(int(i3.x)%97)*1.3+uEcho.x*3.),0.,cos(float(int(i3.x)%89)*2.1+uEcho.x*2.6)); }
+  vW=w.xyz; vec3 bw=curl(vW,vA); vB=bw; gl_Position=uVP*vec4(uPass==0?vW:bw,1.); vP=q0; vQ=nn;
   if(uPass==0) return;
   /* smeared time: the lower on the picture, the longer ago it is seen. A height settles which moment, and the moment settles the height: twice round is enough */
   if(uSmear.z>0.) for(int k=0;k<2;k++){ float d=clamp(uSmear.x+uSmear.y*gl_Position.y/max(gl_Position.w,.02),0.,1.)*9.; int i=int(min(d,8.)); d-=float(i); gl_Position=(uPast[i]*(1.-d)+uPast[i+1]*d)*vec4(bw,1.); }
@@ -131,7 +140,7 @@ void main(){
   if(aU.x<-90.) vU=vec2(-99.,fam==1?aU.y:uTile);
 }`;
 const FS = HEAD + COMMON + `
-in vec3 vW, vN, vL, vP, vQ, vB; in vec2 vU, vA; flat in float vE; flat in vec3 vC[6]; flat in ivec4 vK; flat in vec3 vS;
+in vec3 vW, vN, vL, vP, vQ, vB; in vec2 vU, vA; uniform float uBall; flat in float vE; flat in vec3 vC[6]; flat in ivec4 vK; flat in vec3 vS;
 uniform vec4 uLamp; uniform float uLampX; uniform mat4 uSVP; uniform mat3 uVR; uniform vec3 uEye, uSun, uShade, uGlowC; uniform sampler2DShadow uShd;
 uniform vec4 uPort; uniform float uGrow, uLive, uLiveT; uniform int uOwn; uniform float uShB;
 uniform float uFlat, uSheen, uRelief, uPatch, uHostTile, uSoft, uKey, uFrost;
@@ -143,7 +152,8 @@ vec3 bump(vec3 n,float h,float k){
   vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-k*g+1e-12*n);
 }
 /* a direction on flat ground, as it stands where the ground has curled */
-vec3 curled(vec3 v){ float c=cos(vA.y),s=sin(vA.y); v=vec3(v.x,c*v.y+s*v.z,c*v.z-s*v.y); c=cos(vA.x);s=sin(vA.x); return vec3(c*v.x-s*v.y,s*v.x+c*v.y,v.z); }
+vec3 tip(vec3 v,float k){ float a=length(vA); if(a<1e-5) return v; vec2 d=vA/a; float c=cos(a), s=sin(a)*k, w=dot(v.xz,d); vec2 h=v.xz+d*(w*(c-1.)+v.y*s); return vec3(h.x,v.y*c-w*s,h.y); }
+vec3 curled(vec3 v){ if(uBall!=0.) return tip(v,1.); float c=cos(vA.y),s=sin(vA.y); v=vec3(v.x,c*v.y+s*v.z,c*v.z-s*v.y); c=cos(vA.x);s=sin(vA.x); return vec3(c*v.x-s*v.y,s*v.x+c*v.y,v.z); }
 /* ornament that will not sit still: it crawls, medals turn, colors drift */
 vec2 crawl(vec2 u,int mode,float id){ if(uLive<=0.) return u; float t=uLiveT*uLive*(.10+.25*fract(id*7.3))*(fract(id*3.1)<.5?-1.:1.); if(mode==3){ float c=cos(t*3.),s=sin(t*3.); u-=.5; return vec2(c*u.x-s*u.y,s*u.x+c*u.y)+.5; } return u+vec2(t,mode==4?0.:t*.6*sin(id*40.)); }
 vec3 drift(vec3 c,float id){ float a=uLive*.95*sin(uLiveT*.45+id*6.2832)*min(1.,uLiveT*.25), s=sin(a), k=cos(a); vec3 e=vec3(.57735); return max(c*k+cross(e,c)*s+e*dot(e,c)*(1.-k),0.); }
@@ -153,7 +163,7 @@ float caustic(vec2 p,float t){ vec2 q=p*2.3, i=q; float c=0.; for(int n=0;n<4;n+
 void main(){
   if(uClip.w>-90.&&dot(uClip.xyz,vB)<uClip.w) discard;                       // what stands between us and a doorway into another world
   if(uOwn==2&&uGrow<1.){ ivec3 g=ivec3(floor(vP*26.)); if(h1(hsh(uint(g.x+512)+hsh(uint(g.y+512)+hsh(uint(g.z+512)))),2u)>uGrow*1.02) discard; }
-  vec3 n=normalize(vN), V=uEye-vB; { float c=cos(vA.y),s=sin(vA.y); V=vec3(V.x,c*V.y-s*V.z,s*V.y+c*V.z); c=cos(vA.x);s=sin(vA.x); V=vec3(c*V.x+s*V.y,c*V.y-s*V.x,V.z); V=normalize(V); } int mode=vK.x, m=vK.y; bool port=false; float em=0., pat=-1.; vec3 lit=vec3(1.,.70,.34); float h=.3, met=0., bk=.004, id=h1(uint(vK.z),21u); vec3 col;
+  vec3 n=normalize(vN), V=uEye-vB; if(uBall!=0.) V=normalize(tip(V,-1.)); else { float c=cos(vA.y),s=sin(vA.y); V=vec3(V.x,c*V.y-s*V.z,s*V.y+c*V.z); c=cos(vA.x);s=sin(vA.x); V=vec3(c*V.x+s*V.y,c*V.y-s*V.x,V.z); V=normalize(V); } int mode=vK.x, m=vK.y; bool port=false; float em=0., pat=-1.; vec3 lit=vec3(1.,.70,.34); float h=.3, met=0., bk=.004, id=h1(uint(vK.z),21u); vec3 col;
   Set c; c.mid=vC[0]; c.deep=vC[1]; c.gold=vC[2]; c.ivory=vC[3]; c.a1=vC[4]; c.a2=vC[5];
   if(vK.w==1){
     if(dot(n,V)<0.) n=-n;
@@ -357,6 +367,10 @@ void main(){
   if(way&&uIn.z>0.){ vec2 u=(((uIn.z==1.?gl_FragCoord.xy+floor(uOff+.5):fc)-uFull*.5)/uFull.y-uIn.xy)/uIn.z*vec2(uFull.y/uFull.x,1.)+.5; col=textureGrad(uP,u,vec2(1./uFull.x/uIn.z,0.),vec2(0.,1./uFull.y/uIn.z)).rgb; }      // another one inside the pupil
   o=vec4(clamp(col,0.,1.),1.);
 }`;
+/* echoes are light, laid over the finished picture: bright along the edges, clear in the middle */
+const GLOW = HEAD + `in vec3 vB, vN; in vec2 vA; uniform vec3 uEye, uTone3; uniform float uBall; out vec4 o;
+void main(){ vec3 n=normalize(vN), V=uEye-vB; if(uBall!=0.){ float a=length(vA); if(a>1e-5){ vec2 d=vA/a; float c=cos(a), s=sin(a), w=dot(n.xz,d); n=vec3(n.xz+d*(w*(c-1.)+n.y*s),n.y*c-w*s).xzy; } }
+  float e=1.-abs(dot(n,normalize(V))); o=vec4(uTone3*(.12+.88*e*e*e),0.); }`;
 const SHOW = HEAD + `uniform sampler2D uC; uniform float uN; out vec4 o; void main(){ o=vec4(texelFetch(uC,ivec2(gl_FragCoord.xy),0).rgb/uN,1.); }`;
 const SHOWS = HEAD + `uniform sampler2D uC; uniform float uN; uniform vec2 uRes; uniform vec4 uLens, uWin; uniform float uAsp, uThru; out vec4 o;
 /* what the finished picture is looked at through. u: from the middle, in heights */
@@ -388,13 +402,17 @@ const mmul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; 
 const look = (e, f, X, Y) => new Float32Array([X[0], Y[0], -f[0], 0, X[1], Y[1], -f[1], 0, X[2], Y[2], -f[2], 0, -dot(X, e), -dot(Y, e), dot(f, e), 1]);
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
+/* the moments that still have an echo at time t: one every GAP seconds, each LIFE seconds long */
+const GAP = .5, LIFE = 3, LIVE = 6;
+export const moments = (t, lean) => { const gap = lean ? GAP * 1.5 : GAP, L = [], j = Math.floor(t / gap); for (let i = 0; i <= LIVE; i++) { const at = (j - i) * gap, age = t - at; if (age < LIFE) L.push({ at, age, k: ((j - i) % 4200 + 4200) % 4200 }); } return L; };
+
 /* lean: a phone. Smaller buffers for big pictures, so that they fit beside everything else on the card */
 export function createRenderer(gl, lean) {
   const f16 = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
   const an = gl.getExtension('EXT_texture_filter_anisotropic');
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) { const e = gl.getShaderInfoLog(o); throw new Error('Shader: ' + e); } return o; };
   const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('Link: ' + gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, a.name); } return { p, u }; };
-  const pS = prog(VS, FS), pD = prog(VS, HEAD + 'void main(){}'), pA = prog(VQ, AO), pF = prog(VQ, FIN), pP = prog(VQ, SHOW), pQ = prog(VQ, SHOWS);
+  const pE = prog(VS, GLOW), pS = prog(VS, FS), pD = prog(VS, HEAD + 'void main(){}'), pA = prog(VQ, AO), pF = prog(VQ, FIN), pP = prog(VQ, SHOW), pQ = prog(VQ, SHOWS);
   const quad = gl.createVertexArray(), qb = gl.createBuffer(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const tri = () => { gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
@@ -415,7 +433,7 @@ export function createRenderer(gl, lean) {
   function targets(w, h) {
     const c = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), n = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d = tex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT), a = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     const g = f16 ? tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true) : tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true);
-    const T = { w, h, c, n, d, a, g, fg: fbo([c, n], d), fa: fbo([a]), fs: fbo([g]) }; T.free = () => { [c, n, d, a, g].forEach(t => gl.deleteTexture(t)); [T.fg, T.fa, T.fs].forEach(f => gl.deleteFramebuffer(f)); }; return T;
+    const T = { w, h, c, n, d, a, g, fg: fbo([c, n], d), fa: fbo([a]), fs: fbo([g]), fe: fbo([g], d) }; T.free = () => { [c, n, d, a, g].forEach(t => gl.deleteTexture(t)); [T.fg, T.fa, T.fs, T.fe].forEach(f => gl.deleteFramebuffer(f)); }; return T;
   }
 
   /* geometry. A part's mesh is on the card once; every world has its own list of where the parts are */
@@ -428,6 +446,8 @@ export function createRenderer(gl, lean) {
   };
   /* plainer copies of a mesh for when it is small on the picture: corners that fall into one box become one */
   function plainer(m, r, steps = lean ? [34, 20, 10, 5] : [20, 10, 5]) {
+    /* a part may bring its own plainer copies */
+    if (m.own) return m.own.map(q => { const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, q.i, gl.STATIC_DRAW); return { i: b, n: q.i.length, c: q.c }; });
     if (m.i.length < 240) return []; const V = m.v, out = []; for (const c of steps) {
       const h = r * 2 / c, at = new Map(), rep = new Uint32Array(V.length / 9); for (let i = 0; i < rep.length; i++) { const o = i * 9, n = [V[o + 3], V[o + 4], V[o + 5]], a = n.map(Math.abs), k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2, key = (Math.round(V[o] / h) + 40) + (Math.round(V[o + 1] / h) + 40) * 128 + (Math.round(V[o + 2] / h) + 40) * 16384 + (k * 2 + (n[k] > 0 ? 1 : 0)) * 2097152 + V[o + 8] * 16777216; let q = at.get(key); if (q === undefined) at.set(key, q = i); rep[i] = q; }
       const place = new Map(), spot = new Uint32Array(rep.length); for (let i = 0; i < rep.length; i++) { const o = i * 9, key = (Math.round(V[o] / h) + 40) + (Math.round(V[o + 1] / h) + 40) * 128 + (Math.round(V[o + 2] / h) + 40) * 16384; let q = place.get(key); if (q === undefined) place.set(key, q = i); spot[i] = q; }
@@ -445,7 +465,7 @@ export function createRenderer(gl, lean) {
     const mine = (m, i, kind, o) => { const q = buffers(m), d = Object.assign(vao(q, i), { kind, own: 1 }, o); own.push(() => { gl.deleteVertexArray(d.v); [q.b, q.i, d.k].forEach(x => gl.deleteBuffer(x)); }); W.draws.push(d); return d; };
     if (host) { W.form = mine(host.mesh, one(seed % 60000, 1, 0), 'host', far ? { max: hostFar } : null); if (far) mine(far, one(seed % 60000, 1, 0), 'host', { min: hostFar }); }
     if (g.baked.i.length) mine(g.baked, one(seed % 50000, 0, 0), 'baked', g.keep || !far ? { max: 1e9 } : { max: bakedFar }); if (far && !g.keep && g.baked.i.length) { const p = plainer(g.baked, 2.6, [36])[0]; if (p) { const d = mine({ v: g.baked.v, i: new Uint32Array(0) }, one(seed % 50000, 0, 0), 'baked', { min: bakedFar, n: p.n }); gl.bindVertexArray(d.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.i); gl.bindVertexArray(null); own.push(() => gl.deleteBuffer(p.i)); } } if (g.coils) W.arms = mine(g.coils, one((seed * 3 + 11) % 50000, 0, 0), 'baked', { max: 34 });
-    g.rings.forEach((r, i) => mine(r.mesh, one((seed + i * 97) % 50000, 2, i + 1), 'baked', { max: 60 }));
+    g.rings.forEach((r, i) => mine(r.mesh, one((seed + i * 97) % 50000, 2, i + 1), 'baked', { max: 60, turns: true }));
     const alive = new Set(g.actors ? g.pose(0, 0) : []); alive.add('eyeball');
     for (const q of g.parts) {
       /* big ones first, so that from afar only the start of the list is drawn. Whoever moves keeps their place */
@@ -481,12 +501,12 @@ export function createRenderer(gl, lean) {
   /* px: how many pixels one unit covers at distance 1. near: distance to the eye */
   let plain1 = lean ? 1.7 : 1;            // how soon the plainer copies step in: a phone's pixels are small
   const drawItem = (P, it, px, shadow, small) => {
-    const L = it.scale || 1, D = it.dist ? lean ? Math.max(1.1 * L, it.dist) : it.dist : it.lod || 0, thin = it.even || it.lod ? 0 : D, see = it.see == null ? it.dist || 0 : it.see;          // even: no thinner with distance than its size on the picture asks for
+    const L = it.scale || 1, D = it.dist ? lean ? Math.max((it.close || 1.1) * L, it.dist) : it.dist : it.lod || 0, thin = it.even || it.lod ? 0 : D, see = it.see == null ? it.dist || 0 : it.see;          // even: no thinner with distance than its size on the picture asks for
     for (const d of it.W.draws) {
       if (see > (d.max || 1e9) * L || d.min && see < d.min * L) continue; let n = d.count;
       if (it.hide && d.kind !== 'host') continue;
       if (D > 0) { const lim = small * (lean && it.dist ? plain1 * plain1 / 2.9 : 1) * (shadow ? 2 : 1 + thin / 9) * D / px / L; if (d.sizes) { if (d.sizes[0] < lim * (shadow ? 2 : 1 + thin / 12)) continue; let a = 0, b = n; while (a < b) { const m = a + b >> 1; d.sizes[m] >= lim ? a = m + 1 : b = m; } n = a; } else if (d.kind === 'part' && d.flesh < lim) continue; }
-      if (!n) continue; let m = d.n; if (d.less) { const s = D <= 0 ? 1e9 : (d.sizes ? d.sizes[lean && n < 24 ? 0 : Math.min(n - 1, n >> 3)] : d.flesh) * L * px / D * 2; let I = d.i; for (const q of d.less) if (s / q.c < (shadow ? 7 : d.sizes ? 2.1 * plain1 * (lean && it.dist ? 1.3 : 1) : lean ? 3.6 : 3)) { I = q.i; m = q.n; } gl.bindVertexArray(d.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, I); }
+      if (!n) continue; let m = d.n; if (d.less) { const s = D <= 0 ? 1e9 : (d.sizes ? d.sizes[lean && n < 24 ? 0 : Math.min(n - 1, n >> 3)] : d.flesh) * L * px / D * 2; let I = d.i; for (const q of d.less) if (s / q.c < (it.rough || 1) * (shadow ? 7 : d.sizes ? 2.1 * plain1 * (lean && it.dist ? 1.3 : 1) : lean ? 3.6 : 3)) { I = q.i; m = q.n; } gl.bindVertexArray(d.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, I); }
       if (P.u.uOwn) gl.uniform1i(P.u.uOwn, d.kind === 'host' ? 1 : d.kind === 'baked' ? 2 : 0); gl.bindVertexArray(d.v); gl.drawElementsInstanced(gl.TRIANGLES, m, gl.UNSIGNED_INT, 0, n); drawn += m / 3 * n; if (tally) { const k = (d.name || d.kind) + (shadow ? ' shadow' : ''); tally[k] = (tally[k] || 0) + m / 3 * n / 1e6; }
     }
   };
@@ -522,11 +542,11 @@ export function createRenderer(gl, lean) {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE);
     const common = P => { gl.uniform3fv(P.u.uPal, palF); uni(P, { uPoly: S.poly, uFrac: woven ? S.fracpat || 0 : 0 }); };
     const px = (cam.pxH || H) / (2 * tn), warp = [S.melt || 0, (S.breathe || 0) + (cam.beat || 0) * .9, time];
-    const each = (P, list, small) => { uni(P, { uSea: sea, uT: time, uWarp: warp, uGrow: grown, uMorph: morph, uBend: P === pD ? [0, 0] : bend, uHall: hl ? [hl.twist, hl.mid, hl.amp, 1] : [0, 0, 0, 0], uWind: hl ? [hl.px, hl.py] : [0, 0] }); let G = null; for (const it of list) { if (it.W !== G) { G = it.W; gl.uniformMatrix4fv(P.u.uG, false, mats.get(G)); } gl.uniformMatrix4fv(P.u.uM, false, it.M); if (P.u.uTint) gl.uniform1ui(P.u.uTint, it.tint || 0); if (P.u.uGate) gl.uniform1f(P.u.uGate, it.gate || 0); drawItem(P, it, px, P === pD, small); } }; drawn = 0;
+    const each = (P, list, small) => { uni(P, { uEcho: [0, 1, 0, 0], uBall: P === pD ? 0 : scene.ball || 0, uRing2: [0, 0], uSea: sea, uT: time, uWarp: warp, uGrow: grown, uMorph: morph, uBend: P === pD ? [0, 0] : bend, uHall: hl ? [hl.twist, hl.mid, hl.amp, 1] : [0, 0, 0, 0], uWind: hl ? [hl.px, hl.py] : [0, 0] }); let G = null, rung; for (const it of list) { if (it.W !== G) { G = it.W; gl.uniformMatrix4fv(P.u.uG, false, mats.get(G)); } gl.uniformMatrix4fv(P.u.uM, false, it.M); if (it.ring !== rung) { rung = it.ring; uni(P, rung ? { uRing: rung.a, uRing2: rung.b } : { uRing2: [0, 0] }); } if (P.u.uTint) gl.uniform1ui(P.u.uTint, it.tint || 0); if (P.u.uGate) gl.uniform1f(P.u.uGate, it.gate || 0); drawItem(P, it, px, P === pD, small); } }; drawn = 0;
     /* shadow. A phone keeps it for three frames, as long as nothing but time and the camera has moved */
     const sk = lean && !city && !scene.near && !morph && grown === 1 ? [T.w, T.h, SM, S.sunA, S.sunE, S.sunCam ? cam.yaw : 0, S.soft, Math.round(S.melt * 9), Math.round(S.breathe * 9), sea, S.ringMove, S.movers, items.length].join() : ''; if (!sk || sk !== shKey || shOf !== items[0].W || ++shAge > 2) {
     shKey = sk; shOf = items[0].W; shAge = 0; shVP = SVP; gl.bindFramebuffer(gl.FRAMEBUFFER, sF); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(pD.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    gl.uniformMatrix4fv(pD.u.uVP, false, SVP); gl.uniform1i(pD.u.uPass, 0); each(pD, grown < .6 ? items.map(q => ({ ...q, hide: true })) : city ? items.filter(q => q.sun).map(q => ({ ...q, see: q.dist, dist: q.even ? q.dist * 1.5 : Math.max(q.dist * 1.5, 5) })) : items, lean ? city ? 6 : 1.2 : 3.2); gl.disable(gl.POLYGON_OFFSET_FILL); }
+    gl.uniformMatrix4fv(pD.u.uVP, false, SVP); gl.uniform1i(pD.u.uPass, 0); each(pD, grown < .6 ? items.map(q => ({ ...q, hide: true })) : !city ? items.filter(q => !q.bright) : city ? items.filter(q => q.sun).map(q => ({ ...q, see: q.dist, dist: q.even ? q.dist * 1.5 : Math.max(q.dist * 1.5, 5) })) : items, lean ? city ? 6 : 1.2 : 3.2); gl.disable(gl.POLYGON_OFFSET_FILL); }
     /* scene */
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fg); gl.viewport(0, 0, T.w, T.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(pS.p); common(pS); bind(pS, 'uAtl', 0, atl, true); bind(pS, 'uShd', 1, sT);
     gl.uniformMatrix4fv(pS.u.uVP, false, VP); gl.uniformMatrix4fv(pS.u.uSVP, false, shVP); gl.uniformMatrix3fv(pS.u.uVR, false, new Float32Array([X[0], Y[0], -f[0], X[1], Y[1], -f[1], X[2], Y[2], -f[2]])); gl.uniform1i(pS.u.uPass, 1); uni(pS, { uSmear: [1 - (win.y + T.h / 2) / H, -.5 * T.h / H, smear] }); if (smear) gl.uniformMatrix4fv(pS.u.uPast, false, past);
@@ -543,6 +563,35 @@ export function createRenderer(gl, lean) {
     const q = sub([0, .12, 0], cam.eye), qz = dot(q, f), cx = city ? 0 : dot(q, X) / qz / tn / 2, cyy = city ? 0 : dot(q, Y) / qz / tn / 2;
     uni(pF, { uNF: [near, far], uFull: [W, H], uOff: [win.x + jx, win.y + jy], uCen: [cx, cyy], uZoom: 1.95 / (Math.max(.3, qz) * tn * 2), uVoid: voidc, uGlow: glow, uInk: S.ink, uInkW: Math.max(1, S.inkW * H / 1000), uAO: S.ao * (city ? .7 : 1), uSat: S.sat, uCon: S.con, uVig: S.vig, uBgAmt: S.bgAmt, uHalo: city ? 0 : S.halo, uGrain: S.grain, uHaze: S.haze, uSpan: d, uTone: S.tone, uSides: S.sides || 0, uFog: scene.fog || [0, 0, 0, 0], uIn: cam.inner ? cam.inner.at : [0, 0, 0, 0], uPan: cam.pan || [0, 0], uTurn: cam.up ? [Math.cos(yr), Math.sin(yr)] : [1, 0], uSd: S.seed % 97, uNight: night, uSea: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time, uAir: sea ? [...[.030, .200, .245].map((v, i) => v * (1 - night * .72) + voidc[i] * .12), Math.max(sea, night)] : night ? [...[.055, .070, .135].map((v, i) => v + voidc[i] * .3), night] : [0, 0, 0, 0] });
     gl.uniform1i(pF.u.uBg, { cosmos: 0, sun: 1, print: 2, plain: 3, fractal: 4 }[S.bg]); tri(); gl.disable(gl.BLEND);
+    if (S.echo > 0 || scene.echoes) echoes(T, S, cam, scene, items, { time, px, bend, hl, sea, warp, VP, past, smear: [1 - (win.y + T.h / 2) / H, -.5 * T.h / H, smear], rate, voidc, glow, n });
+  }
+  /* ── echo trails ── whoever moves leaves a glowing copy behind every half second, which drifts up, swells and fades.
+     A copy belongs to its moment, not to the frames drawn so far, so a saved picture has the same ones, and it is posed only once */
+  function stamp(W, slot, at, S, arms) {
+    const L = W.echo ||= []; let e = L[slot]; const key = at + '|' + S.movers + '|' + (arms ? S.coilMove : 0); if (e && e.key === key) return e;
+    const g = W.g, names = g.actors ? g.pose(at, S.movers) : [];
+    if (!e) { e = L[slot] = { draws: [] }; const own = []; for (const name of names) { const d = W.draws.find(q => q.name === name); if (d) { const q = vao({ b: d.b, i: lib[name].i, n: lib[name].n }, g.parts.find(p => p.name === name).data); gl.bindVertexArray(null); e.draws.push({ ...d, v: q.v, k: q.k, name, sizes: null }); own.push(() => { gl.deleteVertexArray(q.v); gl.deleteBuffer(q.k); }); } } const f = W.free; W.free = () => { f(); own.forEach(x => x()); }; }
+    else for (const d of e.draws) { gl.bindBuffer(gl.ARRAY_BUFFER, d.k); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.parts.find(p => p.name === d.name).data); }
+    if (arms && W.arms && S.coilMove > 0) { const v = g.coils.update(at, S.coilMove); if (!e.arms) { const b = buffers({ v, i: g.coils.i }), q = vao(b, one(1, 0, 0)); e.arms = { ...W.arms, v: q.v, b: b.b }; const f = W.free; W.free = () => { f(); gl.deleteVertexArray(q.v); [b.b, b.i, q.k].forEach(x => gl.deleteBuffer(x)); }; } else { gl.bindBuffer(gl.ARRAY_BUFFER, e.arms.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, v); } W.armed = ''; }
+    W.posed = ''; e.key = key; return e;
+  }
+  function echoes(T, S, cam, scene, items, o) {
+    const amt = Math.min(1, S.echo || 0), dark = S.mono || dot(o.voidc, [.3, .59, .11]) > .42; if (amt <= 0) return; const solo1 = !scene.far, seenW = new Set();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fe); gl.viewport(0, 0, T.w, T.h); gl.useProgram(pE.p); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); if (dark) gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+    gl.uniformMatrix4fv(pE.u.uVP, false, o.VP); gl.uniform1i(pE.u.uPass, 1); uni(pE, { uEye: cam.eye, uSmear: o.smear, uSea: o.sea, uWarp: o.warp, uGrow: 1, uMorph: 0, uBend: o.bend, uBall: scene.ball || 0, uHall: o.hl ? [o.hl.twist, o.hl.mid, o.hl.amp, 1] : [0, 0, 0, 0], uWind: o.hl ? [o.hl.px, o.hl.py] : [0, 0], uRing2: [0, 0] }); if (o.smear[2]) gl.uniformMatrix4fv(pE.u.uPast, false, o.past);
+    const list = items.filter(it => (it.W.g.actors || it.W.rings.length || it.W.arms) && !it.out && (it.dist || 0) < (lean ? 5 : 7) * (it.scale || 1) + 1), moved = scene.echoes || [];
+    for (const { at, age, k } of moments(o.time, lean)) {
+      const a = age / LIFE, fade = Math.min(1, age / .45) * (1 - a) * (1 - a) * amt, c = pal.cols[pal.cols.length - 1 - k * 3 % 8], col = rgb(c), top = Math.max(...col, .05), tone = col.map((v, i) => (v / top * .75 + o.glow[i] * .25) * fade * (dark ? .34 : .95)); if (fade < .004) continue;
+      uni(pE, { uT: at }); let rung, big; const each1 = (it, draws, e) => { gl.uniformMatrix4fv(pE.u.uM, false, it.M); if (it.ring !== rung) { rung = it.ring; uni(pE, rung ? { uRing: rung.a, uRing2: rung.b } : { uRing2: [0, 0] }); } const gain = solo1 ? draws === big ? 3 : draws.length && draws[0].name ? 2.4 : 1.1 : 1, far = Math.max(0, 1 - (it.dist || 0) / ((lean ? 5 : 7) * (it.scale || 1) + 1)); uni(pE, { uEcho: e, uTone3: tone.map(v => v * gain * (solo1 ? 1 : far * far)) }); drawItem(pE, { ...it, W: { draws }, hide: false, see: 0, rough: solo1 ? 1 : lean ? 6 : 2 }, o.px, false, lean && !solo1 ? 7 : 2); };
+      for (const it of list) {
+        const W = it.W, arms = !!W.arms && (solo1 || (it.dist || 0) < 3); gl.uniformMatrix4fv(pE.u.uG, false, groupMats(W.rings, at * o.rate));
+        const e = stamp(W, k % (LIVE + 1), at, S, arms); if (e.draws.length) each1(it, e.draws, [age + .001, 1 + a * (.5 + amt * (solo1 ? 2.6 : 1.3)), .25 + a * (.7 + amt * (solo1 ? 3 : 1.5)), .28]);
+        big = W.draws.filter(d => d.turns); if (big.length && o.rate) each1(it, big, [age + .001, 1 + a * .42 * amt + .004, 0, 0]);
+        if (arms && e.arms) each1(it, [e.arms], [age + .001, 1 + a * .4 * amt + .004, 0, 0]);
+      }
+      for (const it of moved) if (it.k === k) { if (!seenW.has(it.W)) seenW.add(it.W); gl.uniformMatrix4fv(pE.u.uG, false, groupMats(it.W.rings, at * o.rate)); each1(it, it.W.draws, [age + .001, 1 + a * (.3 + amt * .7), a * .5, .2]); }
+    }
+    for (const it of list) people(it.W, o.time, S.movers, S.coilMove); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   }
   function present(T, n, w, h, target, lens) {
     const P = !lens && w === T.w && h === T.h ? pP : pQ; gl.bindFramebuffer(gl.FRAMEBUFFER, target || null); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.p); bind(P, 'uC', 0, T.g); uni(P, { uN: f16 ? n : 1, uWin: [0, 0, w, h], uAsp: w / h, uLens: lens ? lens.slice(0, 4) : [0, 0, 0, 0], uThru: lens && lens[4] != null ? lens[4] : 1 }); tri();
