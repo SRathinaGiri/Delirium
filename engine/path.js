@@ -2,7 +2,7 @@
    A view is a list of numbers. The first `space` of them are a place, the rest are angles and such.
    course() gives back at(t), t from 0 to 1: even speed all the way, a soft start and a soft stop.
    times, if given, are the seconds from each view to the next, and the speed flows from one to the other. */
-import { clamp, mix } from './vec.js?v=2.10.0';
+import { clamp, mix } from './vec.js?v=2.11.0';
 
 const N = 1200, RAMP = .12;
 /* the shortest way from a to b through free space, on a grid of step g. free(p) says whether one can be there */
@@ -17,6 +17,21 @@ function detour(a, b, g, free) {
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) { if (!x && !y && !z) continue; const c = [q.c[0] + x, q.c[1] + y, q.c[2] + z]; if (seen.has(id(c))) continue; const e = at(c); if (!can(e) || !can([mix(p[0], e[0], .5), mix(p[1], e[1], .5), mix(p[2], e[2], .5)])) continue; const d = q.d + Math.hypot(x, y * 1.3, z) * g; push({ c, d, f: d + far(e), from: q }); }
   }
   return null;
+}
+/* how the clock runs along a path. L: the length gone at every sample, mark: how far along each view is, 0 to 1 */
+export function pace(L, mark, times) {
+  const n = mark.length, N = L.length - 1, len = L[N] || 1;
+  const ease = t => { t = clamp(t, 0, 1); const v = 1 / (1 - RAMP); return t < RAMP ? v * t * t / (2 * RAMP) : t > 1 - RAMP ? 1 - v * (1 - t) * (1 - t) / (2 * RAMP) : v * (t - RAMP / 2); };
+  const when = f => { let a = 0, b = 1; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; ease(m) < f ? a = m : b = m; } return (a + b) / 2; };
+  let go = ease, stops = mark.map((f, k) => k === 0 ? 0 : k === n - 1 ? 1 : when(f));
+  if (times) {
+    const sum = times.reduce((a, b) => a + b, 0), T = [0]; for (const x of times) T.push(T.at(-1) + x / sum); T[n - 1] = 1; stops = T;
+    const h = times.map(x => x / sum), d = h.map((x, k) => (mark[k + 1] - mark[k]) / x), m = mark.map((_, k) => k === 0 || k === n - 1 || d[k - 1] <= 0 || d[k] <= 0 ? 0 : 3 * (h[k - 1] + h[k]) / ((2 * h[k] + h[k - 1]) / d[k - 1] + (h[k] + 2 * h[k - 1]) / d[k]));
+    go = t => { t = clamp(t, 0, 1); let k = 0; while (k < n - 2 && t > T[k + 1]) k++; const x = clamp((t - T[k]) / h[k], 0, 1), x2 = x * x, x3 = x2 * x; return clamp((2 * x3 - 3 * x2 + 1) * mark[k] + (x3 - 2 * x2 + x) * h[k] * m[k] + (3 * x2 - 2 * x3) * mark[k + 1] + (x3 - x2) * h[k] * m[k + 1], 0, 1); };
+  }
+  /* the sample just before this moment, and how far on to the next */
+  const find = t => { const s = go(t) * len; let a = 0, b = N; while (b - a > 1) { const m = a + b >> 1; L[m] <= s ? a = m : b = m; } return [a, clamp((s - L[a]) / (L[b] - L[a] || 1), 0, 1)]; };
+  return { len, stops, find };
 }
 /* unit: the distance that counts as much as turning by one radian. clear(p): room round a point, for keeping out of walls. low(p): the lowest it may go */
 export function course(views, { space = 3, unit = 1, turn = [3], clear, low, times } = {}) {
@@ -49,13 +64,6 @@ export function course(views, { space = 3, unit = 1, turn = [3], clear, low, tim
   const L = [0]; for (let k = 1; k <= N; k++) L.push(L[k - 1] + apart(E[k - 1], E[k])); const len = L[N] || 1;
   /* how far along each view is, 0 to 1 */
   let run = 0; const mark = [0, ...w.map(h => L[Math.round(Math.min(1, (run += h) / total) * N)] / len)]; mark[n - 1] = 1;
-  const ease = t => { t = clamp(t, 0, 1); const v = 1 / (1 - RAMP); return t < RAMP ? v * t * t / (2 * RAMP) : t > 1 - RAMP ? 1 - v * (1 - t) * (1 - t) / (2 * RAMP) : v * (t - RAMP / 2); };
-  const when = f => { let a = 0, b = 1; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; ease(m) < f ? a = m : b = m; } return (a + b) / 2; };
-  let go = ease, stops = mark.map((f, k) => k === 0 ? 0 : k === n - 1 ? 1 : when(f));
-  if (times) {
-    const sum = times.reduce((a, b) => a + b, 0), T = [0]; for (const x of times) T.push(T.at(-1) + x / sum); T[n - 1] = 1; stops = T;
-    const h = times.map(x => x / sum), d = h.map((x, k) => (mark[k + 1] - mark[k]) / x), m = mark.map((_, k) => k === 0 || k === n - 1 || d[k - 1] <= 0 || d[k] <= 0 ? 0 : 3 * (h[k - 1] + h[k]) / ((2 * h[k] + h[k - 1]) / d[k - 1] + (h[k] + 2 * h[k - 1]) / d[k]));
-    go = t => { t = clamp(t, 0, 1); let k = 0; while (k < n - 2 && t > T[k + 1]) k++; const x = clamp((t - T[k]) / h[k], 0, 1), x2 = x * x, x3 = x2 * x; return clamp((2 * x3 - 3 * x2 + 1) * mark[k] + (x3 - 2 * x2 + x) * h[k] * m[k] + (3 * x2 - 2 * x3) * mark[k + 1] + (x3 - x2) * h[k] * m[k + 1], 0, 1); };
-  }
-  return { tight, len, stops, at(t) { const s = go(t) * len; let a = 0, b = N; while (b - a > 1) { const m = a + b >> 1; L[m] <= s ? a = m : b = m; } const f = clamp((s - L[a]) / (L[b] - L[a] || 1), 0, 1); return E[a].map((v, j) => mix(v, E[b][j], f)); } };
+  const { stops, find } = pace(L, mark, times);
+  return { tight, len, stops, at(t) { const [a, f] = find(t); return E[a].map((v, j) => mix(v, E[a + 1][j], f)); } };
 }
