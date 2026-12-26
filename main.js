@@ -1,20 +1,21 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.10.0';
-import { buildParts } from './engine/parts.js?v=2.10.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.10.0';
-import { grow } from './engine/accrete.js?v=2.10.0';
-import { PALETTES } from './engine/palette.js?v=2.10.0';
-import { createRenderer } from './engine/render.js?v=2.10.0';
-import { City, PLACES } from './engine/city.js?v=2.10.0';
-import { course } from './engine/path.js?v=2.10.0';
-import { Keys } from './ui/keys.js?v=2.10.0';
-import { Trip } from './engine/trip.js?v=2.10.0';
-import { Sea } from './engine/sea.js?v=2.10.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.10.0';
-import { Ear } from './engine/sound.js?v=2.10.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.10.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.11.0';
+import { buildParts } from './engine/parts.js?v=2.11.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.11.0';
+import { grow } from './engine/accrete.js?v=2.11.0';
+import { PALETTES } from './engine/palette.js?v=2.11.0';
+import { createRenderer } from './engine/render.js?v=2.11.0';
+import { City, PLACES } from './engine/city.js?v=2.11.0';
+import { course } from './engine/path.js?v=2.11.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.11.0';
+import { Keys } from './ui/keys.js?v=2.11.0';
+import { Trip } from './engine/trip.js?v=2.11.0';
+import { Sea } from './engine/sea.js?v=2.11.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.11.0';
+import { Ear } from './engine/sound.js?v=2.11.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.11.0';
 
-const VERSION = '2.10.0', $ = id => document.getElementById(id);
+const VERSION = '2.11.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -235,16 +236,18 @@ const tabs = [
 /* ── a camera path: keyframes added along the way, and one smooth move through all of them ──
    times: the share of the time from each to the next, or null for one speed all the way. The whole move lasts as long as Video length says */
 const PKEY = 'Delirium.path', path = { place: '', seed: 0, list: [], times: null, sel: -1 }; let play = null, way = null, head = null, stamp = 0; const past = [];
-try { const o = JSON.parse(localStorage.getItem(PKEY)); if (o && PLACES[o.place] && Array.isArray(o.list) && o.list.every(p => Array.isArray(p.v) && p.v.length === 5 && p.v.every(Number.isFinite))) Object.assign(path, { place: o.place, seed: o.seed, list: o.list, times: Array.isArray(o.times) && o.times.length === o.list.length - 1 && o.times.every(x => x > 0) ? o.times : null }); } catch { /* begin with none */ }
+try { const o = JSON.parse(localStorage.getItem(PKEY)); if (o && PLACES[o.place] && Array.isArray(o.list) && o.list.every(p => o.place === 'deep' ? isView(p.v) : Array.isArray(p.v) && p.v.length === 5 && p.v.every(Number.isFinite))) Object.assign(path, { place: o.place, seed: o.seed, list: o.list, times: Array.isArray(o.times) && o.times.length === o.list.length - 1 && o.times.every(x => x > 0) ? o.times : null }); } catch { /* begin with none */ }
 const keep = () => { way = null; stamp++; try { localStorage.setItem(PKEY, JSON.stringify({ ...path, sel: -1 })); } catch { /* full or closed: the path still works until the page is left */ } if (pic.panel.isOpen && pic.panel.tab === 'video') { const L = pic.panel.list, y = L.scrollTop; pic.panel.show('video'); L.scrollTop = y; } keys.sync(); };
-const viewNow = () => away() ? [...trip.p, trip.yaw + trip.ly, Math.max(-1.45, Math.min(1.45, trip.pitch + trip.lp))] : [cam.yaw, cam.pitch, Math.log(cam.zoom), cam.px, cam.py];
-const look1 = v => { if (away()) { trip.p = v.slice(0, 3); trip.yaw = v[3]; trip.pitch = v[4]; trip.ly = trip.lp = trip.bank = 0; trip.v = [0, 0, 0]; } else { [cam.yaw, cam.pitch, , cam.px, cam.py] = v; cam.zoom = Math.exp(v[2]); glide = null; } dirty = true; };
+/* in the fractal world a view also says which room it is in */
+const deepNow = () => { const D = city.deep; if (D.seed !== S.seed || Math.abs(D.s - trip.s) > 1e-6) D.seek(S.seed, trip.s); return D; };
+const viewNow = () => S.place === 'deep' ? deepNow().view(trip.ly, trip.lp) : away() ? [...trip.p, trip.yaw + trip.ly, Math.max(-1.45, Math.min(1.45, trip.pitch + trip.lp))] : [cam.yaw, cam.pitch, Math.log(cam.zoom), cam.px, cam.py];
+const look1 = v => { if (S.place === 'deep') { city.deep.place(S.seed, v); trip.s = city.deep.s; trip.ly = trip.lp = trip.nudge = 0; trip.v = [0, 0, 0]; } else if (away()) { trip.p = v.slice(0, 3); trip.yaw = v[3]; trip.pitch = v[4]; trip.ly = trip.lp = trip.bank = 0; trip.v = [0, 0, 0]; } else { [cam.yaw, cam.pitch, , cam.px, cam.py] = v; cam.zoom = Math.exp(v[2]); glide = null; } dirty = true; };
 const samePlace = () => path.place === S.place && (S.place === 'stand' || S.place === 'mirrors' || path.seed === S.seed);
 /* to where the path is, with the hands off the wheel */
 const toPath = () => { const v = {}; if (path.place !== S.place) v.place = path.place; if (!samePlace()) v.seed = path.seed; if (path.place !== 'stand' && S.trip !== 'fly') v.trip = 'fly'; if (Object.keys(v).length) put({ ...v, ...(v.place && v.place !== 'stand' ? { morph: false, dive: false, nest: 0 } : {}) }); if (away()) { trip.enter(kindOf(S.place)); landed = S.place + S.seed + S.trip; } };
 const stopPath = () => { if (play) { play = null; dirty = true; } };
 /* until the city stands, what is in the way is not known */
-const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' ? .7 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => city.ground(path.place, path.seed, p) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
+const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = path.place === 'deep' ? deepCourse(path.list.map(p => p.v), { seed: path.seed, times: path.times }) : course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' ? .7 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => city.ground(path.place, path.seed, p) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
 const snap = p => sketch({}, 240, 150, 8).then(c => { if (c) { p.pic = c.toDataURL('image/jpeg', .8); keep(); } }).catch(console.error);
 const secs = () => { const n = path.list.length; if (n < 2) return []; const q = wayNow().stops; return q.slice(1).map((v, i) => (v - q[i]) * S.vlen); };
 /* before every change */
@@ -252,7 +255,7 @@ const mark = () => { stopPath(); past.push({ place: path.place, seed: path.seed,
 /* set: the one just typed, which stays exactly as it is while the longest of the others takes up the rounding */
 const lasts = (L, set = -1) => { path.times = L; const sum = L.reduce((a, b) => a + b, 0), T = Math.round(sum * 10) / 10; if (L.length > 1) { let k = set === 0 ? 1 : 0; L.forEach((x, i) => { if (i !== set && x > L[k]) k = i; }); L[k] = Math.max(.1, L[k] + T - sum); } if (T !== S.vlen) put({ vlen: Math.max(2, Math.min(60, T)) }); };
 function addView() {
-  if (rec) return; if (S.place === 'deep') { kit.toast('Keyframes do not work in the Fractal world: it has no end to measure from'); return; } if (S.dive) { kit.toast('Endless zoom moves the camera by itself. Turn it off to use keyframes'); return; } if (away() && !city.b) return;
+  if (rec) return; if (S.dive) { kit.toast('Endless zoom moves the camera by itself. Turn it off to use keyframes'); return; } if (away() && !city.b) { kit.toast('This place is still being built. Try again in a moment'); return; }
   if (path.list.length && !samePlace()) { kit.toast('These keyframes are in another place. Press Clear all to begin some here'); keys.open(); return; } if (path.list.length >= 40) { kit.toast('There is room for 40 keyframes'); return; }
   const n = path.list.length, s = path.times ? secs() : null; let i = n; if (path.sel >= 0) i = path.sel + 1; else if (head !== null && n > 1) { i = wayNow().stops.findIndex(v => v > head); if (i < 0) i = n; }
   mark(); if (!n) { path.place = S.place; path.seed = S.seed; } const p = { v: viewNow(), pic: '' }; path.list.splice(i, 0, p); path.sel = i; head = null;
@@ -272,7 +275,7 @@ const enough = () => { if (path.list.length > 1) return true; kit.toast('Add at 
 const settled = async () => { toPath(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); if (wayNow().tight) kit.toast('The path goes through something. Add a keyframe on the way round it', 5000); };
 async function playPath() { if (rec) return; if (play) { stopPath(); return; } if (!enough()) return; await settled(); path.sel = -1; stamp++; play = { t: head !== null && head < .995 ? head : 0 }; }
 async function filmPath(kind, o) { if (rec || !enough()) return; stopPath(); await settled(); return film(kind, o, wayNow()); }
-const off = v => { const n = viewNow(), p = path.list[path.sel]; return !!p && samePlace() && p.v.some((x, i) => Math.abs(x - n[i]) > 1e-3); };
+const off = v => { const n = viewNow(), p = path.list[path.sel]; return !!p && samePlace() && (p.v.length !== n.length || p.v.some((x, i) => Math.abs(x - n[i]) > 1e-3)); };
 const keys = new Keys(viewer, { list: () => path.list, sel: () => path.sel, secs, total: () => S.vlen, at: () => head !== null ? head : path.sel >= 0 && path.list.length > 1 ? wayNow().stops[path.sel] : null, playing: () => !!play, auto: () => !path.times, changed: off, canUndo: () => past.length > 0, stamp: () => stamp + '|' + S.vlen + '|' + solid(),
   add: addView, pick: goView, update: updateView, remove: removeView, move: moveView, copy: copyView, time: timeView, even: () => { mark(); path.times = null; keep(); }, play: playPath, seek: seekPath, undo: undoView, clear: clearPath, save: () => filmPath('mp4', viewSize(1280)), open: on => { if (on) { pic.panel.close(); strips.forEach(x => { x.hidden = true; }); } else stopPath(); } });
 const keysBtn = Object.assign(document.createElement('button'), { type: 'button', title: 'Keyframes: make your own camera move', innerHTML: '<svg viewBox="0 0 20 20" class="sk-i" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.500 10h15M5 7l3 3-3 3-3-3zM15 7l3 3-3 3-3-3z"/></svg><span>Keyframes</span>', onclick: () => { keys.isOpen ? keys.close() : keys.open(); } });
@@ -499,7 +502,7 @@ let well0 = null, beatT = 0, point = null; const dot3 = (a, b) => a[0] * b[0] + 
 function travel(dt) {
   if (!away() || !city.b) return false; trip.enter(kindOf(S.place)); const key = S.place + S.seed; if (landed !== key + S.trip) { if (landed && !landed.startsWith(key)) trip.reset(); landed = key + S.trip; if (S.trip === 'walk') { trip.pitch *= .3; } trip.v = [0, 0, 0]; }
   if (S.place === 'deep') {
-    const D = city.deep; if (D.seed !== S.seed || Math.abs(D.s - trip.s) > 1e-6) D.seek(S.seed, trip.s); let any = true;
+    const D = deepNow(); let any = true;
     if (S.trip === 'glide') { D.yaw = null; trip.idle += dt; if (trip.idle > 2.2) { const k = Math.exp(-dt * 1.1); trip.ly = Math.atan2(Math.sin(trip.ly), Math.cos(trip.ly)) * k; trip.lp *= k; } if (S.motion && dt) D.glide(dt, S.tspeed * 1.05 * (1 + ear.low * .8 * S.beat)); else any = Math.abs(trip.ly) + Math.abs(trip.lp) > 1e-3 && trip.idle > 2.2; }
     else { trip.ly = trip.lp = 0; any = !!D.fly(trip, dt, Math.max(.2, S.tspeed)); } trip.s = D.s; return any;
   }

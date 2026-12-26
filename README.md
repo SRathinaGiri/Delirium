@@ -23,7 +23,7 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
   - **City**: streets of Delirium objects, with two-sided staircases bridging the roofs and people everywhere. The far end curls up and hangs over your head (**City curls overhead**).
   - **Tunnel**: the same city rolled into a tube around you.
   - **Apartments**: everything packed into one hallway that never ends or repeats. It turns like a corkscrew, so the floor climbs the wall ahead, rooms and shelves open on both sides, and people walk on the ceiling. Glide strolls by itself, Walk is up to you, and you can step into the rooms. **Hallway twists** and **Hallway bends** set how far it winds.
-  - **Fractal world**: a room with a doorway in every wall, and behind each one the same kind of room, smaller. It goes on without end, inward and outward. Glide picks a way by itself; Fly goes wherever you like, also back out.
+  - **Fractal world**: a room with a doorway in every wall, and behind each one the same kind of room, smaller. It goes on without end, inward and outward. Glide picks a way by itself; Fly goes wherever you like, also back out. Keyframes may lie in different rooms, however deep: the camera goes through the doorways between them.
   - **Snakes in the halls** decides how many snakes crawl through the apartments, from none to every bay. People stop and turn back when they come to one.
   - **Carnival**: Ferris wheels, carousels, tents, swings and stalls, with a roller coaster that runs through all of it. Glide puts you in a seat; Fly and Walk let you wander.
   - **Doors to other worlds** stand in the apartment walls and beside the streets, and swing open as you come near. Each shows another world, and you can walk right through, or click it to be led through. One leads to the same hallway upside down. The door you came by takes you back.
@@ -59,6 +59,7 @@ Tests: `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/
 
 ## Changelog
 
+- **2.11.0** — Keyframes now work in the **Fractal world**: fly through the rooms, press K wherever you like the view, and the camera finds its own smooth way through every doorway between them. Save it as a video like any other move.
 - **2.10.0** — A **Fractal world** to fly through: every doorway leads to the same kind of room, only smaller, without end. **Smeared time** wrings whatever turns like taffy, and the new **Trip dial** takes everything from calm to gone with one slider. Five new looks show them off.
 - **2.9.0** — Fractal patterns on everything: ten new ornaments cover the floors, walls, objects and sky, with smaller copies inside them as you come close. New too are a drifting **Fractal sky** and four looks.
 - **2.8.2** — Much quicker on phones: the app answers sooner, moves more smoothly and saves pictures in a fraction of the time, with nearly the same look.

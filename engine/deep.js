@@ -5,10 +5,11 @@
    small one of a larger room. Nothing overlaps, so all of it is really there.
    Each room has its own axes; the traveller is always kept in those of the room they are in,
    and the drawing is scaled so that a room feels the same size on entering it. */
-import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.10.0';
-import { Z, zone } from './build.js?v=2.10.0';
-import { to } from './accrete.js?v=2.10.0';
-import { ODDITIES, TALL, WALKERS } from './critters.js?v=2.10.0';
+import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.11.0';
+import { Z, zone } from './build.js?v=2.11.0';
+import { to } from './accrete.js?v=2.11.0';
+import { pace } from './path.js?v=2.11.0';
+import { ODDITIES, TALL, WALKERS } from './critters.js?v=2.11.0';
 
 const UP = [0, 1, 0], I3 = [[1, 0, 0], UP, [0, 0, 1]], TAU = Math.PI * 2;
 export const HALF = 1.7, Q = .36;
@@ -66,17 +67,77 @@ class Room {
   parent() { if (!this.up) { const p = this.up = new Room(hash(this.id, 997)); this.way = Math.floor(unit(this.id, 9) * 5); p.kids[this.way] = this; } return this.up; }
 }
 const TURNS = [0, 1, 2, 3].map(k => { const c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k]; return [[c, s, 0], [-s, c, 0], [0, 0, 1]]; });
-const mm = (A, B) => B.map(v => by(A, v));
+const mm = (A, B) => B.map(v => by(A, v)), outward = (G, R) => [0, 1, 2].map(k => { const e = [0, 0, 0]; e[k] = 1; return by(G, back(R, e)); });
+/* the address of a room: how many rooms out from the first one, and from there which openings in.
+   rings: through which opening of the next larger room each of those is entered. The same numbers as in Room, so that both agree */
+const rings = new Map(), ring = (seed, k) => { let r = rings.get(seed); if (!r) { if (rings.size > 20) rings.clear(); rings.set(seed, r = { id: hash(seed, 5), l: [] }); } while (r.l.length <= k) { r.l.push(Math.floor(unit(r.id, 9) * 5)); r.id = hash(r.id, 997); } return r.l[k]; };
+const down = (seed, out, ways, top) => { const l = []; for (let k = top - 1; k >= out; k--) l.push(ring(seed, k)); return l.concat(ways); };
+/* from one room to another: how many times out, then which openings in */
+const between = (seed, a, b) => { const top = Math.max(a.out, b.out), A = down(seed, a.out, a.ways, top), B = down(seed, b.out, b.ways, top); let k = 0; while (k < A.length && k < B.length && A[k] === B[k]) k++; return { outs: A.length - k, ins: B.slice(k) }; };
+/* one room on: a number is an opening, -1 is out */
+const step = (seed, { out, ways }, i) => i < 0 ? ways.length ? { out, ways: ways.slice(0, -1) } : { out: out + 1, ways } : !ways.length && out && i === ring(seed, out - 1) ? { out: out - 1, ways } : { out, ways: [...ways, i] };
+const leaves = (seed, { out, ways }) => ways.length ? ways.at(-1) : ring(seed, out);      // the opening one comes out of
+/* a view is a list of numbers: where in the room, ahead, up, and the address of the room */
+const readView = v => ({ p: v.slice(0, 3), f: v.slice(3, 6), u: v.slice(6, 9), out: v[9], ways: v.slice(10) });
+export const isView = v => Array.isArray(v) && v.length >= 10 && v.length < 4000 && v.every(Number.isFinite) && v.slice(0, 3).every(x => Math.abs(x) <= HALF + .01) && Math.hypot(...v.slice(3, 6)) > .5 && Math.hypot(...cross(v.slice(3, 6), v.slice(6, 9))) > .1 && v[9] >= 0 && v.slice(9).every(Number.isInteger) && v.slice(10).every(i => i >= 0 && i < 5);
+const scaleAt = p => { const far = (x, y, z, h) => Math.hypot(Math.max(0, Math.abs(x) - h), Math.max(0, Math.abs(y) - h), z), d0 = far(p[0], p[1], p[2] + HALF, HALF); let d1 = 1e9; for (const { n, R } of WAYS) { const l = back(R, p); d1 = Math.min(d1, far(l[0], l[1], l[2] - HALF, MOUTH)); } return Math.pow(Q, -d0 / (d0 + d1 + 1e-9)); };
+/* turning to one side and up or down */
+const aim = (f, up, ly, lp) => { let x = cross(f, up); const cl = Math.cos(ly), sl = Math.sin(ly), cp = Math.cos(lp), sp = Math.sin(lp); f = f.map((v, i) => v * cl - x[i] * sl); const f1 = f.map((v, i) => v * cp + up[i] * sp); up = up.map((v, i) => v * cp - f[i] * sp); return [norm(f1), up]; };
+/* a direction of view as four numbers, and back */
+const toQuat = (f, u) => { u = norm(u.map((v, i) => v - f[i] * dot(u, f))); const x = cross(u, f), [a, b, c] = [x, u, f], t = a[0] + b[1] + c[2]; if (t > 0) { const s = Math.sqrt(t + 1) * 2; return [(b[2] - c[1]) / s, (c[0] - a[2]) / s, (a[1] - b[0]) / s, s / 4]; } if (a[0] > b[1] && a[0] > c[2]) { const s = Math.sqrt(1 + a[0] - b[1] - c[2]) * 2; return [s / 4, (b[0] + a[1]) / s, (c[0] + a[2]) / s, (b[2] - c[1]) / s]; } if (b[1] > c[2]) { const s = Math.sqrt(1 + b[1] - a[0] - c[2]) * 2; return [(b[0] + a[1]) / s, s / 4, (c[1] + b[2]) / s, (c[0] - a[2]) / s]; } const s = Math.sqrt(1 + c[2] - a[0] - b[1]) * 2; return [(c[0] + a[2]) / s, (c[1] + b[2]) / s, s / 4, (a[1] - b[0]) / s]; };
+const fromQuat = q => { const l = Math.hypot(...q) || 1, [x, y, z, w] = q.map(v => v / l); return [[2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)], [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)]]; };
+
+/* one smooth move through a list of views, by way of the openings that lie between their rooms.
+   In every room it is one curve that stays between the walls, and all curves join without a corner */
+export function deepCourse(views, { seed, times, unit: far = 1.5 } = {}) {
+  const V = views.map(readView), n = V.length, P = [];      // P: the points it goes through. before, after: the same point as known in the room it comes from and in the one it goes to
+  let at = V[0], G = I3; const quats = []; const see = v => { const q = toQuat(by(G, v.f), by(G, v.u)), l = quats.at(-1); quats.push(l && dot(l, q) + l[3] * q[3] < 0 ? q.map(x => -x) : q); };
+  V.forEach((v, k) => {
+    if (k) { const { outs, ins } = between(seed, at, v); for (const i of [...Array(outs).fill(-1), ...ins]) { const w = i < 0 ? leaves(seed, at) : i; at = step(seed, at, i); G = i < 0 ? outward(G, WAYS[w].R) : mm(G, WAYS[w].R); P.push({ w, into: i >= 0, room: at, G, a: 0, b: 0 }); } }
+    see(v); P.push({ key: k, room: at, G, before: v.p, after: v.p });
+  });
+  const inner = (w, p) => mul(back(WAYS[w].R, p.map((x, i) => x - WAYS[w].c[i])), 1 / Q), outer = (w, p) => add(mul(by(WAYS[w].R, p), Q), WAYS[w].c);
+  const put = c => { const s = [c.a, c.b, -HALF], l = outer(c.w, s); c.before = c.into ? l : s; c.after = c.into ? s : l; }; P.forEach(c => { if (c.w !== undefined) put(c); });
+  /* pull it tight like a string, but not all the way when both ends are far: the middle of a doorway looks best */
+  for (let pass = 0; pass < 14; pass++) P.forEach((c, i) => { if (c.w === undefined) return; let a = P[i - 1].after, b = P[i + 1].before; if (c.into) a = inner(c.w, a); else b = inner(c.w, b); const d = b[2] - a[2]; if (Math.abs(d) < 1e-6) return; const t = clamp((-HALF - a[2]) / d, 0, 1), k = mix(1, .55, Math.min(1, Math.min(Math.abs(a[2] + HALF), Math.abs(b[2] + HALF)) / HALF)), top = HALF * .72; c.a = clamp(mix(a[0], b[0], t) * k, -top, top); c.b = clamp(mix(a[1], b[1], t) * k, -top, top); put(c); });
+  /* which way it goes through every point */
+  const turnOn = (c, v) => c.w === undefined ? v : c.into ? back(WAYS[c.w].R, v) : by(WAYS[c.w].R, v), same = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) < 1e-6;
+  P.forEach((c, i) => {
+    let j = i, k = i; while (j > 0 && same(P[j - 1].after, c.before) && P[j - 1].key !== undefined && c.key !== undefined) j--; while (k < P.length - 1 && same(P[k + 1].before, c.after) && P[k + 1].key !== undefined && c.key !== undefined) k++;
+    const a = j ? turnOn(c, norm(c.before.map((v, m) => v - P[j - 1].after[m]))) : null, b = k < P.length - 1 ? norm(P[k + 1].before.map((v, m) => v - c.after[m])) : null; let d = a && b ? add(a, b) : a || b || [0, 0, 1];
+    if (c.w !== undefined) d = add(d, c.into ? [0, 0, 1] : mul(WAYS[c.w].n, -1)); else if (Math.hypot(...d) < .2) { const u = V[c.key].u; d = cross(a, Math.abs(dot(a, u)) < .9 ? u : V[c.key].f); }      // straight back where it came from: a small loop
+    c.go = norm(d); c.came = c.w === undefined ? c.go : c.into ? by(WAYS[c.w].R, c.go) : back(WAYS[c.w].R, c.go);
+  });
+  const M = 40, L = [], curves = [], mark = [0], W = [], turns = [], inside = (p, d, h) => { let s = 1; for (let i = 0; i < 3; i++) { const most = Math.max(HALF - .16, Math.abs(p[i])), e = p[i] + d[i] * h; if (Math.abs(e) > most) s = Math.min(s, (most - Math.sign(e) * p[i]) / Math.abs(d[i] * h)); } return add(p, mul(d, h * Math.max(0, s))); };
+  const on = (c, t) => { const m = 1 - t; return [0, 1, 2].map(k => m * m * m * c.p[0][k] + 3 * m * m * t * c.p[1][k] + 3 * m * t * t * c.p[2][k] + t * t * t * c.p[3][k]); };
+  for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], h = Math.hypot(...a.after.map((v, k) => v - b.before[k])) * .36; if (a.key !== undefined) curves.push([]); const c = { room: a.room, G: a.G, p: [a.after, inside(a.after, a.go, h), inside(b.before, mul(b.came, -1), h), b.before], l: [0] }; let p = a.after; for (let j = 1; j <= M; j++) { const q = on(c, j / M), m = mul(add(p, q), .5); c.l.push(c.l[j - 1] + Math.hypot(...q.map((v, k) => v - p[k])) * scaleAt(m) / far); p = q; } curves.at(-1).push(c); }
+  /* the view turns evenly from one keyframe to the next, however many rooms lie between */
+  const all = curves.map(l => { let s = 0; for (const c of l) { c.from = s; s += c.l[M]; } return s; }), angle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(dot(a, b) + a[3] * b[3])));
+  all.forEach((s, k) => W.push(Math.max(.02, s + angle(quats[k], quats[k + 1])))); const slope = W.map((h, k) => quats[k].map((v, j) => (quats[k + 1][j] - v) / h));
+  quats.forEach((_, k) => turns.push(slope[0].map((_, j) => { if (n < 3 || !k) return slope[0][j]; if (k === n - 1) return slope[n - 2][j]; const a = slope[k - 1][j], b = slope[k][j]; return a * b <= 0 ? 0 : Math.sign(a) * Math.min(Math.abs(a * W[k] + b * W[k - 1]) / (W[k - 1] + W[k]), 3 * Math.abs(a), 3 * Math.abs(b)); })));
+  const facing = (k, x) => { const h = W[k], x2 = x * x, x3 = x2 * x; return quats[k].map((a, j) => (2 * x3 - 3 * x2 + 1) * a + (x3 - 2 * x2 + x) * h * turns[k][j] + (3 * x2 - 2 * x3) * quats[k + 1][j] + (x3 - x2) * h * turns[k + 1][j]); };
+  const E = []; let run = 0; curves.forEach((l, k) => { let was = null, x0 = 0; l.forEach((c, i) => { for (let j = i ? 1 : 0; j <= M; j++) { const x = all[k] > 1e-4 ? (c.from + c.l[j]) / all[k] : (i * M + j) / (l.length * M), q = facing(k, x), m = Math.hypot(...q), r = q.map(v => v / m); if (was) run += (x - x0) * all[k] + angle(was, r); else if (k) { was = r; x0 = x; continue; } was = r; x0 = x; E.push([k, i, j, x]); L.push(run); } }); mark.push(run); });
+  const len = run || 1, { stops, find } = pace(L, mark.map((v, k) => k === n - 1 ? 1 : v / len), times);
+  return { tight: false, len, stops, at(t) { const [a, e] = find(t), [k, i, j, x] = E[a + 1]; let [k0, i0, j0, x0] = E[a]; if (k0 !== k) { i0 = 0; j0 = 0; x0 = 0; } else if (i0 !== i) j0 = 0; const c = curves[k][i], [f, u] = fromQuat(facing(k, mix(x0, x, e))), g = norm(back(c.G, f)), v = back(c.G, u); return [...on(c, mix(j0, j, e) / M), ...g, ...norm(v.map((y, m) => y - g[m] * dot(v, g))), c.room.out, ...c.room.ways]; } };
+}
 
 export class Deep {
   constructor() { this.trail = []; this.seed = null; }
-  reset(seed) { this.seed = seed; this.room = new Room(hash(seed, 5)); this.p = [0, 0, -HALF]; this.f = [0, 0, 1]; this.u = UP; this.G = I3; this.s = 0; this.n = 0; this.w = 0; this.exit = this.room.on; this.off = [0, 0, 0]; this.at = [0, 0, 0]; this.yaw = null; this.free = false; this.v = [0, 0, 0]; this.trail.length = 0; }
+  reset(seed) { this.seed = seed; this.room = new Room(hash(seed, 5)); this.out = 0; this.ways = []; this.p = [0, 0, -HALF]; this.f = [0, 0, 1]; this.u = UP; this.G = I3; this.s = 0; this.n = 0; this.w = 0; this.exit = this.room.on; this.off = [0, 0, 0]; this.at = [0, 0, 0]; this.yaw = null; this.free = false; this.v = [0, 0, 0]; this.trail.length = 0; }
   /* into a smaller room, or out into the larger one. All that is known in the old axes is told in the new */
   #move(point, turn, room) { this.p = point(this.p); this.off = turn(this.off, true); this.f = turn(this.f); this.u = turn(this.u); for (const e of this.trail) { e.eye = point(e.eye); e.f = turn(e.f); e.up = turn(e.up); } this.room = room; }
-  #in(i) { const { R, c } = WAYS[i]; this.#move(v => mul(back(R, v.map((x, k) => x - c[k])), 1 / Q), (v, len) => { const o = back(R, v); return len ? mul(o, 1 / Q) : o; }, this.room.kid(i)); this.G = mm(this.G, R); this.n++; let r = this.room; for (let k = 0; k < 9 && r; k++) r = r.up; if (r) r.up = null; }
-  #out() { const up = this.room.parent(), { R, c } = WAYS[this.room.way], i = this.room.way; this.#move(v => add(mul(by(R, v), Q), c), (v, len) => { const o = by(R, v); return len ? mul(o, Q) : o; }, up); this.G = [0, 1, 2].map(k => { const e = [0, 0, 0]; e[k] = 1; return by(this.G, back(R, e)); }); this.n--; return i; }
+  #in(i) { const { R, c } = WAYS[i]; this.#move(v => mul(back(R, v.map((x, k) => x - c[k])), 1 / Q), (v, len) => { const o = back(R, v); return len ? mul(o, 1 / Q) : o; }, this.room.kid(i)); this.G = mm(this.G, R); this.n++; Object.assign(this, step(this.seed, this, i));
+    /* far behind, only the way back is kept. All else there grows again the same whenever it is seen */
+    let r = this.room, way = -1; for (let k = 0; k < 6 && r; k++) { way = r.way; r = r.up; } if (r) r.kids.forEach((k, j) => { if (j !== way && k.id === hash(r.id, 71 + j)) delete r.kids[j]; }); }
+  #out() { const up = this.room.parent(), { R, c } = WAYS[this.room.way], i = this.room.way; this.#move(v => add(mul(by(R, v), Q), c), (v, len) => { const o = by(R, v); return len ? mul(o, Q) : o; }, up); this.G = outward(this.G, R); this.n--; Object.assign(this, step(this.seed, this, -1)); return i; }
+  /* what is seen now, and going back to it: see isView */
+  view(ly = 0, lp = 0) { const [f, u] = aim(this.f, this.u, ly, lp); return [...this.p, ...f, ...u, this.out, ...this.ways]; }
+  place(seed, v) {
+    if (this.seed !== seed) this.reset(seed); const to = readView(v), { outs, ins } = between(seed, this, to); for (let k = 0; k < outs; k++) this.#out(); for (const i of ins) this.#in(i);
+    const p0 = this.p, k = this.scale(to.p); this.p = to.p; this.f = norm(to.f); this.u = to.u; this.#square(); if (outs + ins.length > 3 || Math.hypot(...p0.map((x, i) => x - to.p[i])) * k > .8) this.trail.length = 0; else this.#track(p0, k);
+    this.free = true; this.yaw = null; this.v = [0, 0, 0]; this.off = [0, 0, 0]; this.s = this.n + .5; }
   /* how much larger all is drawn: 1 at the front, 1 / Q at the mouth of the next room, so that crossing over shows nothing */
-  scale(p = this.p) { const far = (x, y, z, h) => Math.hypot(Math.max(0, Math.abs(x) - h), Math.max(0, Math.abs(y) - h), z), d0 = far(p[0], p[1], p[2] + HALF, HALF); let d1 = 1e9; for (const { n, R } of WAYS) { const l = back(R, p); d1 = Math.min(d1, far(l[0], l[1], l[2] - HALF, MOUTH)); } return Math.pow(Q, -d0 / (d0 + d1 + 1e-9)); }
+  scale(p = this.p) { return scaleAt(p); }
   /* the way through a room, from its front to one of its openings */
   #way(i, t) { const n = WAYS[i].n, a = [0, 0, -HALF], b = [0, 0, -HALF + HALF * .95], d = mul(n, HALF), c = mul(n, HALF * .12), m = 1 - t; return [0, 1, 2].map(k => m * m * m * a[k] + 3 * m * m * t * b[k] + 3 * m * t * t * c[k] + t * t * t * d[k]); }
   #ahead(t) { if (t <= 1) return this.#way(this.exit, t); const { R, c } = WAYS[this.exit], k = this.room.kid(this.exit); return add(mul(by(R, this.#way(k.on, Math.min(1, t - 1))), Q), c); }
@@ -114,7 +175,7 @@ export class Deep {
   /* the camera stands at 0 and the world keeps its bearings, whatever room we are in */
   camera(fov, roll, ly = 0, lp = 0) { return this.seen({ eye: this.p, f: this.f, up: this.u }, fov, roll, ly, lp); }
   seen(e, fov, roll = 0, ly = 0, lp = 0) {
-    const k = this.scale(), eye = by(this.G, e.eye.map((v, i) => (v - this.p[i]) * k)); let f = by(this.G, e.f), up = by(this.G, e.up), x = cross(f, up); const cl = Math.cos(ly), sl = Math.sin(ly), cp = Math.cos(lp), sp = Math.sin(lp); f = f.map((v, i) => v * cl - x[i] * sl); x = cross(f, up); const f1 = f.map((v, i) => v * cp + up[i] * sp); up = up.map((v, i) => v * cp - f[i] * sp); f = norm(f1); x = norm(cross(f, up)); up = up.map((v, i) => v * Math.cos(roll) + x[i] * Math.sin(roll)); x = norm(cross(f, up)); const Y = cross(x, f), kt = 2 * Math.tan(fov * Math.PI / 360), yaw = Math.atan2(f[0], f[2]);
+    const k = this.scale(), eye = by(this.G, e.eye.map((v, i) => (v - this.p[i]) * k)); let [f, up] = aim(by(this.G, e.f), by(this.G, e.up), ly, lp), x = norm(cross(f, up)); up = up.map((v, i) => v * Math.cos(roll) + x[i] * Math.sin(roll)); x = norm(cross(f, up)); const Y = cross(x, f), kt = 2 * Math.tan(fov * Math.PI / 360), yaw = Math.atan2(f[0], f[2]);
     return { eye, at: add(eye, f), dist: 1, fov, yaw, up, f, X: x, Y, pan: [-yaw / kt, Math.asin(clamp(f[1], -1, 1)) / kt] };
   }
   /* every room that can be seen from any of the views, through whatever openings lie between */
