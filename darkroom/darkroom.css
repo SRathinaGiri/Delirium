@@ -1,0 +1,26 @@
+/* Delirium Darkroom — MIT, Brad Stefanov */
+#viewer { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0c0c0e; --foot: 0px; }
+#frame, #touch { position: absolute; inset: 0 0 var(--foot) 0; }
+#frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: #0c0c0e; opacity: 0; transition: opacity .8s; }
+#frame.on iframe { opacity: 1; }
+#touch { cursor: crosshair; touch-action: none; outline: none; }
+#ring { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 2px solid #ffffff; border-radius: 50%; box-shadow: 0 0 0 1px #00000088; pointer-events: none; animation: dk 1.4s ease-out forwards; }
+@keyframes dk { from { transform: scale(1.5); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 70% { opacity: 1; } to { opacity: 0; } }
+#state { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; padding: 7px 14px 8px; border-radius: 12px; background: #17181ceb; color: #e4e5ea; font: 600 13px/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; text-align: center; max-width: calc(100% - 32px); }
+#state i { display: block; height: 3px; min-width: 170px; border-radius: 2px; background: #ffffff2e; overflow: hidden; }
+#state b { display: block; height: 100%; width: 0; background: var(--sk-accent, #e0a030); }
+#start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; box-sizing: border-box; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow-y: auto; margin: 0; padding: 24px 26px 20px; border-radius: 18px; background: #17181c; border: 1px solid #2d2f36; color: #e4e5ea; font: 15px/1.5 system-ui, sans-serif; }
+#start h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; color: inherit; } #start p { margin: 0 0 16px; } #start .how { margin: 14px 0 0; font-size: 13px; color: #a9abb5; }
+#start .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#start .more { margin-top: 14px; }
+.sk #start input { flex: 1 1 220px; min-width: 0; width: auto; height: 46px; box-sizing: border-box; margin: 0; padding: 0 14px; border-radius: 10px; border: 1px solid #4a4d57; background: #0e0f11; color: #e4e5ea; font: 16px system-ui, sans-serif; }
+.sk #start button, .sk #start a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 0 16px; border: 1px solid #3a3c45; border-radius: 10px; background: #212228; color: #e4e5ea; font: 600 14px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.sk #start .go { min-height: 46px; background: var(--sk-accent); border-color: transparent; color: var(--sk-accent-ink); }
+#start input:focus-visible, #start button:focus-visible, #start a:focus-visible, #touch:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+#wrong { margin: 12px 0 0 !important; padding: 9px 12px; border-radius: 9px; background: #4a1f1c; color: #ffe3dc; font-size: 14px; }
+#start[hidden], #wrong[hidden], #state[hidden], #ring[hidden], .sk #start [hidden] { display: none; }
+.dk-stop { background: #e0a030 !important; color: #1a1408 !important; font-weight: 600; border-radius: 6px; } .dk-stop[hidden] { display: none !important; }
+body.sk-simple #viewer, body.sk-mysetup #viewer { --foot: 80px; }
+.sb-strip { flex-wrap: wrap; justify-content: center; width: max-content; } .sb-strip[hidden] { display: none !important; }
+@media (max-width: 760px) and (orientation: portrait) { body.sk-simple #viewer, body.sk-mysetup #viewer { --foot: 84px; } #start { padding: 18px 16px 14px; } #start h1 { font-size: 22px; } .sk #start .go { flex: 1 1 100%; } }
+@media (max-height: 500px) and (orientation: landscape) { body.sk-simple #viewer, body.sk-mysetup #viewer { --foot: 56px; } #start { padding: 12px 16px; font-size: 14px; line-height: 1.4; } #start h1 { font-size: 19px; margin: 0 0 2px; } #start p { margin: 0 0 8px; } #start .more { margin-top: 8px; } #start .how { margin: 8px 0 0; } }

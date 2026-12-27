@@ -1,32 +1,34 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.13.0';
-import { buildParts } from './engine/parts.js?v=2.13.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.13.0';
-import { grow } from './engine/accrete.js?v=2.13.0';
-import { PALETTES } from './engine/palette.js?v=2.13.0';
-import { createRenderer } from './engine/render.js?v=2.13.0';
-import { faceRing } from './engine/faces.js?v=2.13.0';
-import { moments } from './engine/render.js?v=2.13.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.13.0';
-import { course } from './engine/path.js?v=2.13.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.13.0';
-import { Keys } from './ui/keys.js?v=2.13.0';
-import { Trip } from './engine/trip.js?v=2.13.0';
-import { Sea } from './engine/sea.js?v=2.13.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.13.0';
-import { Ear } from './engine/sound.js?v=2.13.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.13.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.13.0';
-import { Poster } from './ui/poster.js?v=2.13.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.13.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.14.0';
+import { buildParts } from './engine/parts.js?v=2.14.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.14.0';
+import { grow } from './engine/accrete.js?v=2.14.0';
+import { PALETTES } from './engine/palette.js?v=2.14.0';
+import { createRenderer } from './engine/render.js?v=2.14.0';
+import { faceRing } from './engine/faces.js?v=2.14.0';
+import { moments } from './engine/render.js?v=2.14.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.14.0';
+import { course } from './engine/path.js?v=2.14.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.14.0';
+import { Keys } from './ui/keys.js?v=2.14.0';
+import { Trip } from './engine/trip.js?v=2.14.0';
+import { Sea } from './engine/sea.js?v=2.14.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.14.0';
+import { Ear } from './engine/sound.js?v=2.14.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.14.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.14.0';
+import { Poster } from './ui/poster.js?v=2.14.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.14.0';
 
-const VERSION = '2.13.0', $ = id => document.getElementById(id);
+const VERSION = '2.14.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
 const say = (t, ms) => { if (gone) return; msg.textContent = t || ''; msg.hidden = !t; clearTimeout(say.t); say.held = !!(t && ms); if (say.held) say.t = setTimeout(() => { msg.hidden = true; say.held = false; }, ms); };
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-const BKEY = 'Delirium.back', stash = (() => { try { const o = JSON.parse(sessionStorage.getItem(BKEY)); sessionStorage.removeItem(BKEY); return o; } catch { return null; } })();
+/* ?bare: only the picture, for the Darkroom, which keeps this page in a frame */
+const BARE = /[?&]bare\b/.test(location.search); if (BARE) document.documentElement.classList.add('ep-bare');
+const BKEY = 'Delirium.back', stash = BARE ? null : (() => { try { const o = JSON.parse(sessionStorage.getItem(BKEY)); sessionStorage.removeItem(BKEY); return o; } catch { return null; } })();
 if (!gl) { say(stash ? 'The graphics card is not back yet. Close this tab, wait a minute and open Delirium again.' : 'Delirium needs WebGL 2, which this browser does not offer.'); throw new Error('no webgl2'); }
 
 /* ── camera: an object on a stand, seen from outside ── */
@@ -234,7 +236,7 @@ async function savePicture() {
     const b = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('the picture is too big for this browser')), 'image/png')); saveBlob(b, 'Delirium.png'); kit.toast('Saved ' + z.w + ' × ' + z.h + (again ? ', the size this device has room for' : '')); }
   catch (e) { kit.toast('Saving did not work: ' + e.message); }
 }
-const saveStrip = strip(['Save picture', savePicture], ['Save video', () => film('mp4', viewSize(1280))], ['Perfect loop', () => filmLoop('mp4', viewSize(1280))], ['Poster', () => makePoster()], ['Copy link', () => shareLink()], ['Cancel']);
+const saveStrip = strip(['Save picture', savePicture], ['Save video', () => film('mp4', viewSize(1280))], ['Perfect loop', () => filmLoop('mp4', viewSize(1280))], ['Poster', () => makePoster()], ['Photo', () => makePhoto()], ['Copy link', () => shareLink()], ['Cancel']);
 const kindOf = p => (['hall', 'fair', 'deep'].includes(p) || city.own[p]) ? p : 'open', away = () => S.place !== 'stand', put = v => explicit(k => { k.setAll(v); })(kit);
 const goTo = place => put({ place, ...(place !== 'stand' ? { motion: true, morph: false, dive: false, nest: 0 } : {}) });
 const flip = (id, v) => () => put({ [id]: S[id] > 0 ? 0 : v, motion: true }), lens = v => () => put({ lens: S.lens === v ? 'none' : v, motion: true });
@@ -304,7 +306,7 @@ const off = v => { const n = viewNow(), p = path.list[path.sel]; return !!p && s
 const keys = new Keys(viewer, { list: () => path.list, sel: () => path.sel, secs, total: () => S.vlen, at: () => head !== null ? head : path.sel >= 0 && path.list.length > 1 ? wayNow().stops[path.sel] : null, playing: () => !!play, auto: () => !path.times, changed: off, canUndo: () => past.length > 0, stamp: () => stamp + '|' + S.vlen + '|' + solid(),
   add: addView, pick: goView, update: updateView, remove: removeView, move: moveView, copy: copyView, time: timeView, even: () => { mark(); path.times = null; keep(); }, play: playPath, seek: seekPath, undo: undoView, clear: clearPath, save: () => filmPath('mp4', viewSize(1280)), open: on => { if (on) { pic.panel.close(); strips.forEach(x => { x.hidden = true; }); } else stopPath(); } });
 const keysBtn = Object.assign(document.createElement('button'), { type: 'button', title: 'Keyframes: make your own camera move', innerHTML: '<svg viewBox="0 0 20 20" class="sk-i" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.500 10h15M5 7l3 3-3 3-3-3zM15 7l3 3-3 3-3-3z"/></svg><span>Keyframes</span>', onclick: () => { keys.isOpen ? keys.close() : keys.open(); } });
-let turn = 0;
+let turn = 0, photo = null;
 const pic = new OnPicture({
   version: VERSION, stage: viewer, sure: true, toast: m => kit.toast(m), ready: () => !!R && !rec,
   looks: () => [['On its stand', LOOKS.filter(l => !l[2])], ['Worlds to travel', LOOKS.filter(l => l[2] && l[1].place)], ['Mind-benders', LOOKS.filter(l => l[2] && !l[1].place)]].map(([g, l]) => [g, l.map(([name]) => ({ key: name, name }))]),
@@ -343,7 +345,7 @@ kit = SnickerKit.create({
     shelf: window.SnickerShelf ? () => shelfBtn.click() : null
   },
   export: { maxSize, render: async (w, h, mime, q) => { const c = await shot(w, h, fineness); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('This browser could not make a file that big')), mime, q)); },
-    extra: [{ label: 'Record video (MP4)', icon: 'render', run: o => film('mp4', o) }, { label: 'Record video (WebM)', icon: 'render', run: o => film('webm', o) }, { label: 'Record a perfect loop (MP4)', icon: 'render', run: o => filmLoop('mp4', o) }, { label: 'Record a perfect loop (WebM)', icon: 'render', run: o => filmLoop('webm', o) }, { label: 'Record the keyframes (MP4)', icon: 'render', run: o => filmPath('mp4', o) }, { label: 'Record the keyframes (WebM)', icon: 'render', run: o => filmPath('webm', o) }, { label: 'Make a poster', icon: 'render', run: () => makePoster() }, { label: 'Copy a link to this picture', icon: 'render', run: () => shareLink() }] },
+    extra: [{ label: 'Record video (MP4)', icon: 'render', run: o => film('mp4', o) }, { label: 'Record video (WebM)', icon: 'render', run: o => film('webm', o) }, { label: 'Record a perfect loop (MP4)', icon: 'render', run: o => filmLoop('mp4', o) }, { label: 'Record a perfect loop (WebM)', icon: 'render', run: o => filmLoop('webm', o) }, { label: 'Record the keyframes (MP4)', icon: 'render', run: o => filmPath('mp4', o) }, { label: 'Record the keyframes (WebM)', icon: 'render', run: o => filmPath('webm', o) }, { label: 'Make a poster', icon: 'render', run: () => makePoster() }, { label: 'Make a photo in the Darkroom', icon: 'render', run: () => makePhoto() }, { label: 'Copy a link to this picture', icon: 'render', run: () => shareLink() }] },
   onChange(id, v) {
     dirty = true; if (id === 'place' || id === 'seed') stopPath(); if (id === 'place') arrive(v); if (id === 'trip') landed = '';
     if (id === 'confirm') { localStorage.setItem(CKEY, v ? '1' : '0'); if (!v) applyPending(); return; }
@@ -606,13 +608,15 @@ function linkNow() {
   return location.origin + location.pathname + '#p=' + pack(PIC, { ...S, ...(S.host === 'mesh' ? { host: 'head' } : {}) }, c);
 }
 function openLink() {
-  const h = /^#p=([\w-]+)$/.exec(location.hash); if (!h) return; const o = unpack(PIC, h[1]); if (!o) { kit.toast('That link is not complete. Ask for it again'); return; } if (drift) tourOff(true); const { v, c } = o; explicit(k => k.setAll({ ...v, motion: false }))(kit); time = Math.max(0, c.t || 0);
+  const h = /^#p=([\w-]+)$/.exec(location.hash); if (!h) return false; const o = unpack(PIC, h[1]); if (!o) { kit.toast('That link is not complete. Ask for it again'); return false; } if (drift) tourOff(true); const { v, c } = o; explicit(k => k.setAll({ ...v, motion: false }))(kit); time = Math.max(0, c.t || 0);
   if (away()) {
     trip.enter(kindOf(S.place)); trip.reset(); landed = S.place + S.seed + S.trip; city.turned = c.w == null ? +!!S.inside : sat(c.w); if (c.d && isView(c.d) && S.place === 'deep') { look1(c.d); } else { if (c.s != null) trip.s = Math.max(0, Math.min(1e5, c.s)); if (c.p) trip.p = c.p; }
     trip.yaw = c.y || 0; trip.pitch = Math.max(-1.6, Math.min(1.6, c.q || 0)); trip.ly = c.ly || 0; trip.lp = c.lp || 0; trip.bank = c.b || 0; trip.lift = c.l || 0; trip.bob = c.i || 0; trip.idle = -1e9; if (S.place === 'deep') trip.ly = trip.lp = 0; const G = c.g && [0, 3, 6].map(i => c.g.slice(i, i + 3)); if (S.place === 'rooms') { city.own.rooms.roll = null; if (G && G.every(a => Math.abs(Math.hypot(...a) - 1) < .01)) city.own.rooms.turn = G; } if (S.place === 'stairs' && S.trip === 'walk') city.own.stairs.step(trip.p);
   } else if (c.m) { [cam.yaw, cam.pitch, , cam.px, cam.py] = c.m; cam.zoom = Math.max(.45, Math.min(12, Math.exp(c.m[2]))); glide = null; }
-  dirty = true; hint.classList.remove('on');
+  dirty = true; hint.classList.remove('on'); return true;
 }
+/* a photograph of it: the Darkroom opens the same link */
+function makePhoto() { const u = new URL('darkroom/', location.href); u.search = ''; u.hash = 'p=' + linkNow().split('#p=')[1]; window.open(u.href, '_blank', 'noopener'); }
 async function shareLink() {
   const url = linkNow(), own = S.host === 'mesh' && !away() ? '. Your own 3D model is not in it: the link shows a head instead' : ''; try { await navigator.clipboard.writeText(url); kit.toast('Link copied. It opens exactly this picture' + own, own ? 6000 : undefined); return url; } catch { /* no clipboard here */ }
   if (navigator.share) try { await navigator.share({ title: 'Delirium', url }); return url; } catch (e) { if (e.name === 'AbortError') return url; } window.prompt('Copy this link:', url); return url;
@@ -632,7 +636,7 @@ async function makePoster() { if (rec || poster.isOpen) return; if (drift) tourO
 
 /* ── the loop: draw while something changes, then gather, then rest ── */
 let bw = 0, bh = 0, last = 0, avg = 16, burst = 1, ease = 1; const GATHER = small ? 24 : 56; let easeM = .8, resting = false;      // easeM: how sharp a phone draws while things move
-function resize() { const b = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); bw = Math.max(2, Math.round(b.width * d)); bh = Math.max(2, Math.round(b.height * d)); if (!rec && (cv.width !== bw || cv.height !== bh)) { cv.width = bw; cv.height = bh; } dirty = true; }
+function resize() { const b = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); bw = Math.max(2, Math.round(b.width * d)); bh = Math.max(2, Math.round(b.height * d)); if (!rec && !photo && (cv.width !== bw || cv.height !== bh)) { cv.width = bw; cv.height = bh; } dirty = true; }
 new ResizeObserver(resize).observe(cv); resize();
 function view(yaw, pitch) { const d = ((yaw - cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; glide = { t: 0, a: { ...cam }, b: { yaw: cam.yaw + d, pitch, zoom: 1, px: 0, py: 0 } }; }
 function tick(now) {
@@ -680,7 +684,13 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => trip.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key)); addEventListener('blur', () => trip.keys.clear());
 cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect(); point = [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; }); cv.addEventListener('pointerleave', () => { point = null; });
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
-window.delirium = { poster, posterAt, linkNow, openLink, shareLink, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
+/* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
+async function openPhoto(w, h, look, step) {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.14.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+    try { await R.tiles; if (T) { T.free(); T = null; } giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); }; photo = p; await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } done(); no(e); return; }
+    await over; }); }); return ready;
+}
+window.delirium = { openPhoto, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
 if (stash && stash.v) { try { explicit(k => k.setAll(stash.v))(kit); Object.assign(cam, stash.cam); if (away() && stash.p) { trip.enter(kindOf(S.place)); trip.p = stash.p; trip.yaw = stash.yaw; trip.pitch = stash.pitch; landed = S.place + S.seed + S.trip; } } catch (e) { console.warn(e); } }
-addEventListener('hashchange', openLink); openLink();
+if (!BARE) { addEventListener('hashchange', openLink); openLink(); }
 requestAnimationFrame(tick);

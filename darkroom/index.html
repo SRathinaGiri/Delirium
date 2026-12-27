@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delirium Darkroom</title>
+<meta name="description" content="Paste a link copied in Delirium and get a photograph of it: path traced light, real shadows and the soft blur of a lens.">
+<link rel="stylesheet" href="../kit/snicker-kit.css?v=2.14.0">
+<script src="../kit/snicker-kit.js?v=2.14.0"></script>
+<link rel="stylesheet" href="../css/simple.css?v=2.14.0">
+<link rel="stylesheet" href="darkroom.css?v=2.14.0">
+<meta name="application-name" content="Delirium Darkroom">
+<script src="../snicker-ui.js?v=1.0.1"></script>
+<!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+<script data-goatcounter="https://snicker02.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div id="viewer">
+  <div id="frame"></div>
+  <div id="touch" tabindex="0" role="img" aria-label="The photo. Click a spot to make it sharp, scroll to go closer."></div>
+  <div id="ring" hidden></div>
+  <div id="state" role="status" hidden><span></span><i><b></b></i></div>
+  <form id="start" autocomplete="off">
+    <h1>Darkroom</h1>
+    <p>Paste a link from Delirium and it becomes a photograph, with real light, real shadows and the blur of a lens.</p>
+    <div class="row"><input id="link" type="text" inputmode="url" placeholder="Paste the link here" aria-label="Link from Delirium" spellcheck="false"><button type="submit" class="go">Make the photo</button></div>
+    <p id="wrong" role="alert" hidden></p>
+    <div class="row more"><button type="button" id="example">Try an example</button><a href="../">Open Delirium</a><button type="button" id="back" hidden>Back to the photo</button></div>
+    <p class="how">Where do I get a link? In Delirium, press Save, then Copy link.</p>
+  </form>
+</div>
+<script src="https://snicker02.github.io/shared/bridge.js"></script>
+<script type="module" src="darkroom.js?v=2.14.0"></script>
+</body>
+</html>

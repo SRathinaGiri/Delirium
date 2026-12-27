@@ -50,6 +50,7 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
 - **Perfect loop**, under **Save**, makes a video that ends exactly where it starts. In a world the end melts into the beginning; an object on its stand makes one full turn.
 - **Poster**, under **Save**, makes a print-ready picture with a border and a title, on several paper sizes.
 - **Copy link**, under **Save**, gives a link that opens exactly the picture you are looking at. Your own 3D models are not part of it.
+- **Photo**, under **Save**, opens the same picture in the **Darkroom** (`darkroom/`), a small app of its own. You can also paste any copied link there. It follows light ray by ray through the whole scene and makes a photograph of it: soft shadows, light that bounces, the blur of a lens. Click what should be sharp, scroll to go closer, pick a light, a backdrop and a shape, then save. It starts grainy and clears up while you wait. On a phone it works with a smaller picture and takes longer.
 - Export any size up to 8192 px, or record MP4 / WebM.
 
 ## How it works
@@ -68,10 +69,11 @@ The controls are snicker-kit, in `kit/` (the copy with the Simple / My setup / F
 
 No build step and no dependencies. Run `node tools/serve.mjs` and open http://localhost:8137.
 
-Tests: `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/snaketest.mjs`, `node tools/doortest.mjs`, `node tools/newtest.mjs`, `node tools/savetest.mjs`, `node tools/patterntest.mjs`, `node tools/deeptest.mjs`, `node tools/mindtest.mjs maths|app`, `node tools/worldtest.mjs maths|link|loop|tour|poster|flicker|looks`, `node tools/apptest.mjs desktop|portrait|landscape|files|bar|worlds|path`. Frame rates: `node tools/pace.mjs`. Any place from any spot: `node tools/peek.mjs`. Contact sheets: `node tools/sheet.mjs`. Pictures: `node tools/shot.mjs out.png '{"host":"skull"}'`. The pictures in Looks: `node tools/thumbs.mjs` (run it after changing a preset). When a file changes, bump the version in `main.js`, `index.html` and every `?v=`.
+Tests: `node tools/darktest.mjs maths|page|save|phone|landscape|lost|button|worlds:city,hall`, `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/snaketest.mjs`, `node tools/doortest.mjs`, `node tools/newtest.mjs`, `node tools/savetest.mjs`, `node tools/patterntest.mjs`, `node tools/deeptest.mjs`, `node tools/mindtest.mjs maths|app`, `node tools/worldtest.mjs maths|link|loop|tour|poster|flicker|looks`, `node tools/apptest.mjs desktop|portrait|landscape|files|bar|worlds|path`. Frame rates: `node tools/pace.mjs`. Any place from any spot: `node tools/peek.mjs`. Contact sheets: `node tools/sheet.mjs`. Pictures: `node tools/shot.mjs out.png '{"host":"skull"}'`. The pictures in Looks: `node tools/thumbs.mjs` (run it after changing a preset). When a file changes, bump the version in `main.js`, `index.html` and every `?v=`.
 
 ## Changelog
 
+- **2.14.0** — New: the **Darkroom**, a small app that turns a copied Delirium link into a path traced photograph, with real shadows, bounced light and lens blur. Sixteen new palettes join the first eight, and **Photo** under **Save** opens your picture in the Darkroom.
 - **2.13.0** — Five new worlds: **Gravity rooms** that roll until the wall is your floor, an **Infinite library**, a ride **Inside the machine**, a pop-up **Paper world** and a **Kaleidoscope cathedral**. New too are an **Auto tour** of all the worlds, videos that **loop perfectly**, **links** that open exactly your picture, **posters** ready to print, and ten new looks.
 - **2.12.1** — Fix: the doorways in the **Alice hallway** no longer flicker between two patterns.
 - **2.12.0** — Five new ways to lose your bearings: an **Endless staircase** that always goes up and still brings you back, an **Alice hallway** where every door makes you bigger or smaller, a **Tiny planet** you can turn inside out, **Echo trails** behind everything that moves, and **hollow faces** that seem to turn and watch you. Ten new looks show them off.
