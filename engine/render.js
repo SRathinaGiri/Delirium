@@ -5,10 +5,10 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.12.1';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.12.1';
-import { rgb } from './palette.js?v=2.12.1';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.12.1';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.13.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.13.0';
+import { rgb } from './palette.js?v=2.13.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.13.0';
 
 const TAU = Math.PI * 2;
 const HEAD = `#version 300 es
@@ -128,7 +128,8 @@ void main(){
   if(uPass==0) return;
   /* smeared time: the lower on the picture, the longer ago it is seen. A height settles which moment, and the moment settles the height: twice round is enough */
   if(uSmear.z>0.) for(int k=0;k<2;k++){ float d=clamp(uSmear.x+uSmear.y*gl_Position.y/max(gl_Position.w,.02),0.,1.)*9.; int i=int(min(d,8.)); d-=float(i); gl_Position=(uPast[i]*(1.-d)+uPast[i+1]*d)*vec4(bw,1.); }
-  vN=mat3(uM)*nn; vE=i4.w>3.5?1.:i4.z;
+  { vec3 a=uM[0].xyz,b=uM[1].xyz,d=uM[2].xyz,e=cross(b,d); vN=(e*nn.x+cross(d,a)*nn.y+cross(a,b)*nn.z)*(dot(a,e)<0.?-1.:1.); }     // right for things that lean, too
+  vE=i4.w>3.5?1.:i4.z;
   vS=vec3(length(c0),length(c1),length(c2)); vL=aP;
   int z=int(aZ), mode=z/65536, k=z%65536, fam=int(i3.y); uint sd=(uint(i3.x)+uTint*977u)*64u+uint(k);
   if(mode==6&&i4.w>3.5) vL=vec3(aN.x,aN.z,-aN.y);                            // the eye of an animal looks where the animal does
@@ -136,7 +137,7 @@ void main(){
   float r=h1(sd,11u); int m=int(r*32.); if(mode==4) m=BANDS[int(r*11.)]; if(mode==3) m=MEDS[int(r*17.)]; if(mode<5) m=frac(m,sd,mode==3?1:mode==4?2:0);
   vK=ivec4(mode,m,int(sd&0x7fffffu),fam);
   float tl=max(.5,floor(i3.z*uTile*2.+.5)*.5); vU=mode==3?aU:aU*vec2(tl,tl);
-  if(mode==8) vU=aU;
+  if(mode==8||mode==11) vU=aU;
   if(aU.x<-90.) vU=vec2(-99.,fam==1?aU.y:uTile);
 }`;
 const FS = HEAD + COMMON + `
@@ -144,7 +145,7 @@ in vec3 vW, vN, vL, vP, vQ, vB; in vec2 vU, vA; uniform float uBall; flat in flo
 uniform vec4 uLamp; uniform float uLampX; uniform mat4 uSVP; uniform mat3 uVR; uniform vec3 uEye, uSun, uShade, uGlowC; uniform sampler2DShadow uShd;
 uniform vec4 uPort; uniform float uGrow, uLive, uLiveT; uniform int uOwn; uniform float uShB;
 uniform float uFlat, uSheen, uRelief, uPatch, uHostTile, uSoft, uKey, uFrost;
-uniform vec4 uClip, uStreet; uniform vec2 uAt; uniform float uNight, uSeaF, uMono, uBleed, uGate, uT2;
+uniform vec4 uClip, uStreet; uniform float uNave; uniform vec2 uAt; uniform float uNight, uSeaF, uMono, uBleed, uGate, uT2;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
 vec3 h33(ivec3 p){ uint s=hsh(uint(p.x+64)+hsh(uint(p.y+64)+hsh(uint(p.z+64)))); return vec3(h1(s,1u),h1(s,2u),h1(s,3u)); }
 vec3 bump(vec3 n,float h,float k){
@@ -158,6 +159,16 @@ vec3 curled(vec3 v){ if(uBall!=0.) return tip(v,1.); float c=cos(vA.y),s=sin(vA.
 vec2 crawl(vec2 u,int mode,float id){ if(uLive<=0.) return u; float t=uLiveT*uLive*(.10+.25*fract(id*7.3))*(fract(id*3.1)<.5?-1.:1.); if(mode==3){ float c=cos(t*3.),s=sin(t*3.); u-=.5; return vec2(c*u.x-s*u.y,s*u.x+c*u.y)+.5; } return u+vec2(t,mode==4?0.:t*.6*sin(id*40.)); }
 vec3 drift(vec3 c,float id){ float a=uLive*.95*sin(uLiveT*.45+id*6.2832)*min(1.,uLiveT*.25), s=sin(a), k=cos(a); vec3 e=vec3(.57735); return max(c*k+cross(e,c)*s+e*dot(e,c)*(1.-k),0.); }
 float vn3(vec3 p){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); f=f*f*(3.-2.*f); float o=0.; for(int k=0;k<8;k++){ ivec3 c=ivec3(k&1,k>>1&1,k>>2); vec3 w=mix(1.-f,f,vec3(c)); c+=i+512; o+=w.x*w.y*w.z*h1(hsh(uint(c.x)+hsh(uint(c.y)+hsh(uint(c.z)))),3u); } return o; }
+/* the cathedral's windows (nave.js): a kaleidoscope that opens like a flower, ring after ring from the middle. soft: how far the leads are blurred */
+vec3 glass(vec2 p,float id,float t,float soft){
+  uint s=hsh(uint(int(id)+4096)); float n=6.+2.*floor(h1(s,1u)*4.), r=length(p), w=3.14159/n, a=atan(p.x,p.y)+t*.012*(h1(s,2u)<.5?-1.:1.); a=abs(mod(a,2.*w)-w)/w;
+  float u=(r+.04)*2.9-t*.045, k=floor(u), f=u-k; uint q=hsh(s+uint(int(k)+8192)); float b=.5-.5*cos(3.14159*(h1(q,4u)<.5?a:1.-a)), e=mix(.16,.84,b)*(.80+.20*sin(t*.13+k*1.7)), v=f-e;
+  float m=h1(q,5u)<.5?a:1.-a, c=length(vec2((m)*w*r*2.9,f-.5))-.20-.05*sin(t*.11+k);
+  int i=int(h1(q,6u)*11.), j=(i+2+int(h1(q,7u)*7.))%11, l=(i+j+3)%11; vec3 A=uPal[i<6?5+i:9+i], B=uPal[j<6?5+j:9+j], C=uPal[l<6?5+l:9+l];
+  float x=min(min(f,1.-f),abs(v)), y=soft+.006; vec3 o=mix(A,B,smoothstep(-y,y,v)); o=mix(o,mix(C,uPal[11],.35),1.-smoothstep(-y,y,c)); x=min(x,abs(c));
+  float g=max(o.r,max(o.g,o.b)); o=mix(vec3(dot(o,vec3(.33))),o,1.35)/max(g,.2); o=clamp(o,.02,1.2); return o*mix(1.,smoothstep(.018,.034+soft,x+soft*.6),1.-min(1.,soft*7.)); }
+/* what comes through the window that a line to the sun goes through */
+vec3 stained(vec3 w){ vec3 p=w+vec3(uAt.x,0.,uAt.y), d=uSun; float t=(-3.9-p.x)/min(d.x,-.05); if(t<0.) return vec3(1.); p+=d*t; float k=floor(p.z/4.+.5), z=p.z-k*4., h=max(0.,p.y-3.9), W=sqrt(max(0.,3.3856-h*h))-.69; float in1=smoothstep(-.03,.05,W-abs(z))*smoothstep(-.03,.05,p.y-1.); return in1>0.?in1*glass(vec2(z,p.y-3.1)/1.15,k*2.,uT2,.05):vec3(0.); }
 /* light through moving water */
 float caustic(vec2 p,float t){ vec2 q=p*2.3, i=q; float c=0.; for(int n=0;n<4;n++){ float a=t*(1.-.28*float(n)); i=q+vec2(cos(a-i.x)+sin(a+i.y),sin(a-i.y)+cos(a+i.x)); c+=1./(.4+length(vec2(q.x/(sin(i.x+a)+1.6),q.y/(cos(i.y+a)+1.6)))*.0+abs(sin(i.x)+cos(i.y))*3.2); } return clamp(c*.62-.42,0.,1.6); }
 void main(){
@@ -188,6 +199,7 @@ void main(){
     h=0.; bk=0.;
   } else if(mode==5){ col=uPal[0]*.7; h=0.; bk=0.; em=id<.7?.9:0.; }
   else if(mode==9){ if(dot(n,V)<0.) discard; col=uPal[0]*.4; h=0.; bk=0.; port=uGate>.5; }
+  else if(mode==11){ vec3 q=vW+vec3(uAt.x,0.,uAt.y); bool rose=abs(n.z)>.5; float k=floor(q.z/4.+.5); col=rose?glass((q.xy-vec2(0.,5.6))/1.05,floor(q.z/4.)*2.+901.,uT2,0.):glass(vec2(q.z-k*4.,q.y-3.1)/1.15,k*2.+(q.x>0.?1.:0.),uT2,0.); h=0.; bk=0.; pat=dot(col,vec3(.33)); }
   else if(mode==7){
     /* carved bone */
     vec3 a=pow(abs(n),vec3(4.)); a/=a.x+a.y+a.z; vec3 q=vL*1.5; m=CLOTH[vK.z%14];
@@ -236,6 +248,7 @@ void main(){
   float nl=dot(n,uSun), lam=clamp(nl,0.,1.); lam=mix(lam,smoothstep(-.02,.42,nl),uFlat)*sh;
   float sky=.5+.5*n.y; vec3 amb=mix(uShade,vec3(.88,.90,.95),.25+sky*.6);
   vec3 L=amb*mix(.74,.84,uFlat)+vec3(.60,.565,.50)*lam*uKey;
+  if(uNave>0.) L=amb*mix(.54,.64,uFlat)+stained(vW)*lam*2.1*uKey;
   /* lamps down the middle of a hallway */
   if(uLamp.w>0.){ float z0=floor((vW.z+uLamp.z)/uLamp.y+.5)*uLamp.y-uLamp.z; float g=0.; for(int i=-1;i<2;i++){ vec3 l=vec3(-uLampX,uLamp.x,z0+float(i)*uLamp.y)-vW; float d=length(l); g+=(.35+.65*clamp(dot(n,l/d),0.,1.))/(1.+2.6*d*d)*(1.-smoothstep(uLamp.y*.9,uLamp.y*1.45,abs(l.z))); } L=L*mix(.62,.8,uFlat)+vec3(1.,.86,.64)*g*uLamp.w*.62; }
   if(uSeaF>0.){ float up=.35+.65*clamp(n.y,0.,1.), c0=caustic(vW.xz+uAt+vW.y*vec2(.31,.17),uT2*.55); L*=mix(vec3(1.),uStreet.w>0.?vec3(.42,.68,.80):vec3(.58,.86,.95),uSeaF); L+=uSeaF*c0*(uStreet.w>0.?.62:1.)*up*vec3(.42,.62,.56)*sh; }
@@ -244,6 +257,7 @@ void main(){
     if(uStreet.w>0.){ N*=.66; vec2 P=vec2(uStreet.x), a=vW.xz+uAt, q=a-floor(a/P+.5)*P, sg=vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.); float g=0.; for(int i=0;i<4;i++){ vec2 e=sg*uStreet.y; if((i&1)==1) e.x=sg.x*(uStreet.x-uStreet.y); if(i>1) e.y=sg.y*(uStreet.x-uStreet.y); vec3 l=vec3(e.x-q.x,uStreet.z-vW.y,e.y-q.y); float d=length(l); g+=(.3+.7*clamp(dot(n,l/d),0.,1.))/(.10+3.4*d*d); } N+=vec3(1.,.66,.34)*min(g,2.2)*uStreet.w; }
     L=mix(L,N,uNight); }
   vec3 o=col*L; o=mix(o,lit*(.75+.35*clamp(dot(n,V),0.,1.)),em*uNight); float top=max(o.r,max(o.g,o.b)); if(top>1.) o=mix(o/top,vec3(1.),.35*(1.-1./top));   // keep the hue when it is bright
+  if(mode==11) o=col*mix(1.18,.80,uNight);
   vec3 H=normalize(uSun+V); float nv=clamp(dot(n,V),0.,1.);
   o+=(met*.55+.10)*uSheen*pow(clamp(dot(n,H),0.,1.),met>.5?26.:60.)*sh*vec3(1.,.93,.78);
   o+=uGlowC*pow(1.-nv,3.)*.22*uSheen*(.4+.6*sky);
@@ -536,7 +550,7 @@ export function createRenderer(gl, lean) {
     if (lean && !city) for (const it of items) if (!it.dist) it.lod = Math.max(.3, d - 1.3) ;
     const mats = new Map(); for (const W of seen) mats.set(W, groupMats(W.rings, time * rate));
     /* the sun wanders a little from frame to frame: a soft shadow once gathered */
-    const az = S.sunA * Math.PI / 180 + (S.sunCam && !city ? cam.yaw : 0), el = S.sunE * Math.PI / 180; let sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+    const az = S.sunA * Math.PI / 180 + (S.sunCam && !city ? cam.yaw : 0), el = S.sunE * Math.PI / 180; let sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; if (scene.light) sun = norm(scene.light);
     const s1 = perp(sun), s2 = cross(sun, s1), ra = halton(nj + 1, 5) * TAU, rr = Math.sqrt(halton(nj + 1, 7)) * S.soft * .09, sj = norm(mad(mad(sun, s1, Math.cos(ra) * rr), s2, Math.sin(ra) * rr));
     const sX = perp(sj), sY = cross(sX, mul3(sj, -1)), sh = scene.shadow || [0, 0, 0, 2.75], R = sh[3], depth = R * 2.91, sV = look(mad(sh, sj, R * 1.82), mul3(sj, -1), sX, cross(sX, mul3(sj, -1))), sP = new Float32Array([1 / R, 0, 0, 0, 0, 1 / R, 0, 0, 0, 0, -2 / depth, 0, 0, 0, -(R * .364 * 2 + depth) / depth, 1]), SVP = mmul(sP, sV);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE);
@@ -551,7 +565,7 @@ export function createRenderer(gl, lean) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fg); gl.viewport(0, 0, T.w, T.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(pS.p); common(pS); bind(pS, 'uAtl', 0, atl, true); bind(pS, 'uShd', 1, sT);
     gl.uniformMatrix4fv(pS.u.uVP, false, VP); gl.uniformMatrix4fv(pS.u.uSVP, false, shVP); gl.uniformMatrix3fv(pS.u.uVR, false, new Float32Array([X[0], Y[0], -f[0], X[1], Y[1], -f[1], X[2], Y[2], -f[2]])); gl.uniform1i(pS.u.uPass, 1); uni(pS, { uSmear: [1 - (win.y + T.h / 2) / H, -.5 * T.h / H, smear] }); if (smear) gl.uniformMatrix4fv(pS.u.uPast, false, past);
     const shade = rgb(pal.cols[0]).map(v => (.50 + v * .55) * (city ? 1.32 : 1));
-    uni(pS, { uLamp: scene.lamps || [0, 1, 0, 0], uLampX: scene.shift || 0, uT: time, uTile: S.tile, uEye: cam.eye, uSun: sun, uShade: shade, uGlowC: glow, uFlat: S.flat, uSheen: S.sheen, uRelief: S.relief, uPatch: S.patch, uHostTile: S.hostTile, uKey: S.key, uLive: S.living || 0, uLiveT: time + (cam.beatT || 0), uShB: R / 2.75, uPort: cam.port || [0, 0, 0, 0], uClip: cam.clip || [0, 0, 0, -99], uStreet: scene.street || [0, 0, 0, 0], uAt: scene.at || [0, 0], uNight: night, uSeaF: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time }); each(pS, items, city ? S.fine || 1.6 : lean ? .7 : 0);
+    uni(pS, { uLamp: scene.lamps || [0, 1, 0, 0], uLampX: scene.shift || 0, uT: time, uTile: S.tile, uEye: cam.eye, uSun: sun, uShade: shade, uGlowC: glow, uFlat: S.flat, uSheen: S.sheen, uRelief: S.relief, uPatch: S.patch, uHostTile: S.hostTile, uKey: S.key, uLive: S.living || 0, uLiveT: time + (cam.beatT || 0), uShB: R / 2.75, uPort: cam.port || [0, 0, 0, 0], uClip: cam.clip || [0, 0, 0, -99], uStreet: scene.street || [0, 0, 0, 0], uAt: scene.at || [0, 0], uNave: scene.nave || 0, uNight: night, uSeaF: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time }); each(pS, items, city ? S.fine || 1.6 : lean ? .7 : 0);
     if (night && !S.mono) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.generateMipmap(gl.TEXTURE_2D); T.mip = true; } else if (T.mip) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); T.mip = false; }
     /* contact shadow */
     gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, T.fa); gl.useProgram(pA.p); bind(pA, 'uD', 0, T.d); bind(pA, 'uN', 1, T.n);
