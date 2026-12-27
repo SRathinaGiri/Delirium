@@ -1,8 +1,10 @@
 /* trip.js — moving through a place: along the route, flying, or on foot */
-import { clamp, norm, cross } from './vec.js?v=2.12.1';
+import { clamp, norm, cross } from './vec.js?v=2.13.0';
+/* where one begins in the worlds made of rooms */
+const START = { rooms: [.83, -1.18, 0], library: [.8, .24, 0], works: [0, .5, .5], paper: [1.6, .4, .5], nave: [0, .4, .5] };
 export class Trip {
   constructor() { this.keys = new Set(); this.reset(); }
-  reset() { this.ride = null; this.lift = 0; this.goal = null; this.p = this.kind === 'hall' ? [0, .4, 0] : this.kind === 'stairs' ? [2, .3, .5] : this.kind === 'alice' ? [0, .19, .5] : this.kind === 'fair' ? [8.1, .9, 2.7] : [2.7, .9, 2.7]; this.yaw = 0; this.pitch = 0; this.s = this.from || 0; this.ly = 0; this.lp = 0; this.idle = 9; this.v = [0, 0, 0]; this.bob = 0; this.bank = 0; this.auto = false; }
+  reset() { this.ride = null; this.lift = 0; this.goal = null; this.p = this.kind === 'hall' ? [0, .4, 0] : this.kind === 'stairs' ? [2, .3, .5] : this.kind === 'alice' ? [0, .19, .5] : START[this.kind] ? START[this.kind].slice() : this.kind === 'fair' ? [8.1, .9, 2.7] : [2.7, .9, 2.7]; this.yaw = 0; this.pitch = 0; this.s = this.from || 0; this.ly = 0; this.lp = 0; this.idle = 9; this.v = [0, 0, 0]; this.bob = 0; this.bank = 0; this.auto = false; }
   /* a different kind of place: begin at its front door */
   enter(kind) { if (this.kind === kind) return; this.kind = kind; this.reset(); }
   /* drag to look. On the route the view drifts back to straight ahead */
@@ -13,14 +15,16 @@ export class Trip {
   /* in a seat of the roller coaster: up is wherever the track says it is */
   coast(tr, dt, speed) { this.s += dt * speed * tr.on(this.s).v; this.idle += dt; if (this.idle > 2.2) { const k = Math.exp(-dt * 1.1); this.ly = Math.atan2(Math.sin(this.ly), Math.cos(this.ly)) * k; this.lp *= k; } const e = tr.on(this.s), a = tr.on(this.s + .45); this.ride = { T: norm(e.T.map((v, i) => v + a.T[i])), U: e.U }; this.p = e.p.map((v, i) => v + e.U[i] * .30 - e.T[i] * .10); this.yaw = Math.atan2(this.ride.T[0], this.ride.T[2]); this.pitch = Math.asin(clamp(this.ride.T[1], -1, 1)); this.bank = 0; }
   /* along a route that also says which way to look, and how fast it goes there */
-  follow(tour, dt, speed) { this.lift = 0; this.s += dt * speed * (tour(this.s).pace || 1); this.idle += dt; if (this.idle > 2.2) { const k = Math.exp(-dt * 1.1); this.ly = Math.atan2(Math.sin(this.ly), Math.cos(this.ly)) * k; this.lp *= k; } const e = tour(this.s); this.p = e.p; this.yaw = e.yaw; this.pitch = e.pitch; this.bank = e.bank || 0; }
+  follow(tour, dt, speed) { this.lift = 0; this.s += dt * speed * (tour(this.s).pace || 1); this.idle += dt; if (this.idle > 2.2) { const k = Math.exp(-dt * 1.1); this.ly = Math.atan2(Math.sin(this.ly), Math.cos(this.ly)) * k; this.lp *= k; } const e = tour(this.s); this.p = e.p; this.yaw = e.yaw; this.pitch = e.pitch; this.bank = e.bank || 0; this.ride = e.U ? { T: e.T, U: e.U } : null; }
   glide(city, rt, dt, speed) {
     if (rt.ride) return this.coast(rt.ride, dt, speed); this.ride = null; if (rt.tour) return this.follow(rt.tour, dt, speed);
     this.s += dt * speed; this.idle += dt; if (this.idle > 2.2) { const k = Math.exp(-dt * 1.1); this.ly = Math.atan2(Math.sin(this.ly), Math.cos(this.ly)) * k; this.lp *= k; }
     const at = u => { const a = city.on(rt, this.s + u - .5), b = city.on(rt, this.s + u + 1.1); return [Math.atan2(b[0] - a[0], b[2] - a[2]), Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]))]; }, h = at(.1), h2 = at(1.3); const turn = Math.atan2(Math.sin(h2[0] - h[0]), Math.cos(h2[0] - h[0]));
     this.p = city.on(rt, this.s); this.yaw += Math.atan2(Math.sin(h[0] - this.yaw), Math.cos(h[0] - this.yaw)); this.pitch = h[1] * .75 + (rt.tip ? rt.tip(this.p[1]) : 0); this.bank = turn * .32; }
+  /* what the hands ask for: on, to the side, up */
+  wish(walk) { const K = this.keys, has = (...a) => a.some(k => K.has(k)) ? 1 : 0; let on = has('w', 'ArrowUp') - has('s', 'ArrowDown') + (this.auto ? 1 : 0); return { on, side: has('d') - has('a'), up: walk ? 0 : has(' ', 'e') - has('c', 'q'), run: has('Shift') ? 2.6 : 1, turn: has('ArrowRight') - has('ArrowLeft') }; }
   free(city, kind, seed, dt, speed, walk, over) {
-    this.ride = null;
+    this.ride = null; if (walk && city.own[kind] && city.own[kind].walk) { const w = this.wish(true); this.yaw -= w.turn * dt * 1.5; if (this.nudge) { const n = clamp(this.nudge, -6, 6), f = this.dir(); for (const i of [0, 2]) this.v[i] += f[i] * n * dt * 4; this.nudge *= Math.exp(-dt * 9); if (Math.abs(this.nudge) < .02) this.nudge = 0; } return city.own[kind].walk(this, dt, speed, seed); }
     const K = this.keys, has = (...a) => a.some(k => K.has(k)) ? 1 : 0, f0 = this.dir(), f = walk ? norm([f0[0], 0, f0[2]]) : f0, r = norm(cross(f, [0, 1, 0])), run = has('Shift') ? 2.6 : 1;
     let a = has('w', 'ArrowUp') - has('s', 'ArrowDown') + (this.auto ? 1 : 0), b = has('d') - has('a'), c = walk ? 0 : has(' ', 'e') - has('c', 'q'); this.yaw -= (has('ArrowRight') - has('ArrowLeft')) * dt * 1.5; if (this.nudge) { const n = clamp(this.nudge, -6, 6); a += n; this.nudge *= Math.exp(-dt * 9); if (Math.abs(this.nudge) < .02) this.nudge = 0; }
     const top = (walk ? .75 : 1.5) * (kind === 'hall' ? .62 : city.own[kind] ? city.own[kind].pace(this.p) : 1) * speed * run, k = 1 - Math.exp(-dt * 6); for (let i = 0; i < 3; i++) this.v[i] += ((f[i] * a + r[i] * b + (i === 1 ? c : 0)) * top - this.v[i]) * k;

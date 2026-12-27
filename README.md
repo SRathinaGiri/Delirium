@@ -27,6 +27,11 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
   - **Tiny planet**: the city wrapped into a little ball. Glide circles it, down in the streets and high above. **Turn it inside out** and the city closes round you.
   - **Endless staircase**: four flights round a square that always go up and still bring you back to the first step, with people climbing them forever. Look for the clock, the eye, the skull and the mask on the corners to see that you are back.
   - **Alice hallway**: every room is the same room at another size. In one your head brushes the ceiling, and behind the next door a chair is a tower.
+  - **Gravity rooms**: a house in which every wall is somebody's floor. In Walk, climb any staircase and the whole room rolls until that wall is your floor.
+  - **Infinite library**: six-sided rooms of books and curiosities, up and down forever. Step off the gallery and you sink slowly down the shaft.
+  - **Inside the machine**: you are tiny, among giant turning gears, pistons and swinging pendulums.
+  - **Paper world**: a pop-up book. The city lies flat, unfolds as you come near and folds shut behind you.
+  - **Kaleidoscope cathedral**: stained-glass windows whose patterns slowly bloom and throw colored light on the floor.
   - **Snakes in the halls** decides how many snakes crawl through the apartments, from none to every bay. People stop and turn back when they come to one.
   - **Carnival**: Ferris wheels, carousels, tents, swings and stalls, with a roller coaster that runs through all of it. Glide puts you in a seat; Fly and Walk let you wander.
   - **Doors to other worlds** stand in the apartment walls and beside the streets, and swing open as you come near. Each shows another world, and you can walk right through, or click it to be led through. One leads to the same hallway upside down. The door you came by takes you back.
@@ -41,6 +46,10 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
 - **Music** plays a song from your computer, or listens to the room, and everything moves to it. You can also drop a song on the picture. Nothing is uploaded, and recorded videos have no sound.
 - **Eyes follow you**: eyes turn to your pointer while things move, and blink. **Extra eyes** grow on stalks and peer out of ports; some only open when you are not pointing at them.
 - **Load OBJ or STL** grows on your own model. It stays on your computer. Turn on **Model is Z-up** for most CAD and print files.
+- **Auto tour**, in the **World** tab, drifts from world to world by itself with slow fades. A click, a tap or a key ends it.
+- **Perfect loop**, under **Save**, makes a video that ends exactly where it starts. In a world the end melts into the beginning; an object on its stand makes one full turn.
+- **Poster**, under **Save**, makes a print-ready picture with a border and a title, on several paper sizes.
+- **Copy link**, under **Save**, gives a link that opens exactly the picture you are looking at. Your own 3D models are not part of it.
 - Export any size up to 8192 px, or record MP4 / WebM.
 
 ## How it works
@@ -53,15 +62,17 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
 5. `engine/render.js` draws solid geometry with a shadow map, contact shade and ink lines, and gathers frames while nothing moves.
 
 6. `engine/city.js` grows a small set of buildings once and places them on a grid that repeats. The city stays flat; the drawing bends it. `engine/hall.js` does the same for the apartments, one bay of hallway at a time. `engine/fractals.js` makes the fractals and spirals. `engine/fractiles.js` draws the fractal patterns. `engine/deep.js` is the Fractal world. `engine/stairs.js` is the Endless staircase, `engine/alice.js` the Alice hallway, and `engine/faces.js` makes the masks. `engine/fair.js` builds the carnival and its track, `engine/doors.js` the wrong doors, and `engine/sea.js` whatever swims. `engine/trip.js` moves you through it, and `engine/sound.js` listens to the music.
+`engine/rooms.js`, `engine/library.js`, `engine/works.js`, `engine/paper.js` and `engine/nave.js` are the Gravity rooms, the library, the machine, the paper world and the cathedral. `engine/link.js` packs a picture into a link and checks one that is opened; `engine/poster.js` lays out the posters.
 
 The controls are snicker-kit, in `kit/` (the copy with the Simple / My setup / Full setups).
 
 No build step and no dependencies. Run `node tools/serve.mjs` and open http://localhost:8137.
 
-Tests: `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/snaketest.mjs`, `node tools/doortest.mjs`, `node tools/newtest.mjs`, `node tools/savetest.mjs`, `node tools/patterntest.mjs`, `node tools/deeptest.mjs`, `node tools/mindtest.mjs maths|app`, `node tools/apptest.mjs desktop|portrait|landscape|files|bar|worlds|path`. Frame rates: `node tools/pace.mjs`. Any place from any spot: `node tools/peek.mjs`. Contact sheets: `node tools/sheet.mjs`. Pictures: `node tools/shot.mjs out.png '{"host":"skull"}'`. The pictures in Looks: `node tools/thumbs.mjs` (run it after changing a preset). When a file changes, bump the version in `main.js`, `index.html` and every `?v=`.
+Tests: `node tools/geomtest.mjs`, `node tools/growtest.mjs [host]`, `node tools/snaketest.mjs`, `node tools/doortest.mjs`, `node tools/newtest.mjs`, `node tools/savetest.mjs`, `node tools/patterntest.mjs`, `node tools/deeptest.mjs`, `node tools/mindtest.mjs maths|app`, `node tools/worldtest.mjs maths|link|loop|tour|poster|flicker|looks`, `node tools/apptest.mjs desktop|portrait|landscape|files|bar|worlds|path`. Frame rates: `node tools/pace.mjs`. Any place from any spot: `node tools/peek.mjs`. Contact sheets: `node tools/sheet.mjs`. Pictures: `node tools/shot.mjs out.png '{"host":"skull"}'`. The pictures in Looks: `node tools/thumbs.mjs` (run it after changing a preset). When a file changes, bump the version in `main.js`, `index.html` and every `?v=`.
 
 ## Changelog
 
+- **2.13.0** — Five new worlds: **Gravity rooms** that roll until the wall is your floor, an **Infinite library**, a ride **Inside the machine**, a pop-up **Paper world** and a **Kaleidoscope cathedral**. New too are an **Auto tour** of all the worlds, videos that **loop perfectly**, **links** that open exactly your picture, **posters** ready to print, and ten new looks.
 - **2.12.1** — Fix: the doorways in the **Alice hallway** no longer flicker between two patterns.
 - **2.12.0** — Five new ways to lose your bearings: an **Endless staircase** that always goes up and still brings you back, an **Alice hallway** where every door makes you bigger or smaller, a **Tiny planet** you can turn inside out, **Echo trails** behind everything that moves, and **hollow faces** that seem to turn and watch you. Ten new looks show them off.
 - **2.11.0** — Keyframes now work in the **Fractal world**: fly through the rooms, press K wherever you like the view, and the camera finds its own smooth way through every doorway between them. Save it as a video like any other move.

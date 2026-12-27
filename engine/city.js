@@ -4,21 +4,26 @@
    with other colors, turns and sizes. The grid repeats, so there is no end to it,
    and the drawing can curl it: along the way, until the far end of the city hangs
    overhead, or across it, into a tunnel. Positions here are on flat ground, y = 0. */
-import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.12.1';
-import { Builder, Z, zone } from './build.js?v=2.12.1';
-import { libraryHost } from './host.js?v=2.12.1';
-import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.12.1';
-import { grow, poser, to, FIG, RISE, RUN } from './accrete.js?v=2.12.1';
+import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.13.0';
+import { Builder, Z, zone } from './build.js?v=2.13.0';
+import { libraryHost } from './host.js?v=2.13.0';
+import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.13.0';
+import { grow, poser, to, FIG, RISE, RUN } from './accrete.js?v=2.13.0';
 
-import { Hall, hallParts, HIGH } from './hall.js?v=2.12.1';
-import { Deep, deepParts } from './deep.js?v=2.12.1';
-import { Sea } from './sea.js?v=2.12.1';
-import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.12.1';
-import { Stairs } from './stairs.js?v=2.12.1';
-import { Alice } from './alice.js?v=2.12.1';
-import { faceParts } from './faces.js?v=2.12.1';
-import { moments } from './render.js?v=2.12.1';
-import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.12.1';
+import { Hall, hallParts, HIGH } from './hall.js?v=2.13.0';
+import { Deep, deepParts } from './deep.js?v=2.13.0';
+import { Sea } from './sea.js?v=2.13.0';
+import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.13.0';
+import { Stairs } from './stairs.js?v=2.13.0';
+import { Alice } from './alice.js?v=2.13.0';
+import { Rooms } from './rooms.js?v=2.13.0';
+import { Library } from './library.js?v=2.13.0';
+import { Works } from './works.js?v=2.13.0';
+import { Paper } from './paper.js?v=2.13.0';
+import { Nave } from './nave.js?v=2.13.0';
+import { faceParts } from './faces.js?v=2.13.0';
+import { moments } from './render.js?v=2.13.0';
+import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.13.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0], BASE = 1.8;            // an object's lowest point is y = -1.8
 export const PITCH = 5.4, BRIDGE = [1.75, 3.25];                // bridges keep to this band of heights
@@ -33,7 +38,7 @@ function kit(seed) {
   const pet = (part, p, f, route, M, k = 1, up = UP) => { const c = CRITTERS[part], s = c.size * k * R.f(.88, 1.12); put(part, to(M, p), to(M, cross(up, f)), to(M, up), to(M, f), s, { tile: 1 }); actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), gait: c.gait, pace: c.pace, stride: c.stride, ...route, f, s, M }); };
   const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s); if (route) actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), ...route, f, s, M }); };
   /* somebody who goes round and round */
-  const round = (part, l, at, dir) => { const s = FIG * R.f(.92, 1.06), i = 1 + Math.floor(at), p = l.path[i], b = l.path[i + 1], f = norm([(b[0] - p[0]) * dir, 0, (b[2] - p[2]) * dir]); put(part, p, cross(UP, f), UP, f, s); actors.push({ part, i: inst.get(part).length / 20 - 1, rank: 0, path: l.path, loop: l.n, at, dir, f, s, M: null }); };
+  const round = (part, l, at, dir, M) => { const s = FIG * R.f(.92, 1.06), i = 1 + Math.floor(at), p = l.path[i], b = l.path[i + 1], f = norm([(b[0] - p[0]) * dir, 0, (b[2] - p[2]) * dir]); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s); actors.push({ part, i: inst.get(part).length / 20 - 1, rank: 0, path: l.path, loop: l.n, at, dir, f, s, M }); };
   return { R, put, who, pet, round, B, zk: () => k++, done(keep) { const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })); return { parts, pose: poser(parts, actors), actors: actors.length, cast: actors, baked: B.done(), rings: [], keep }; } };
 }
 /* stairs with steps on both faces, along any line that is not too steep, with people on each */
@@ -87,7 +92,7 @@ function plaza(seed, kind) {
   const g = q.done(); g.eyeWide = kind === 'spiral' ? [] : [1.2]; return g;
 }
 
-export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
+export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', rooms: 'Gravity rooms', library: 'Infinite library', works: 'Inside the machine', paper: 'Paper world', nave: 'Kaleidoscope cathedral', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
 /* the little planet: how strongly the ground curves away underfoot, or, turned inside out, up and overhead */
 const BALL = 8 * PITCH / TAU, HOLLOW = 9.4; export const ballAt = u => (1 - u) / BALL - u / HOLLOW;
 const SPAN = { planet: { nx: 8, nz: 8, p: PITCH, x: 7, z: 7, fog: [17, 52, .72] }, city: { nx: 8, nz: 20, p: PITCH, x: 8, z: 10, fog: [9, 34, .92] }, tunnel: { nx: 6, nz: 16, p: PITCH, x: 3, z: 8, fog: [9, 26, .95] }, mirrors: { nx: 2, nz: 2, p: 4.5, x: 4, z: 5, fog: [8, 20, .95] }, fair: { nx: NX, nz: NZ, p: PITCH, x: 7, z: 8, fog: [10, 32, .92] } };
@@ -96,7 +101,7 @@ const hash = (a, b, c) => { let h = Math.imul(a + 71, 374761393) ^ Math.imul(b +
 const wrap = (v, n) => ((v % n) + n) % n;
 
 export class City {
-  constructor() { this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash) }; }
+  constructor() { this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash), rooms: new Rooms(hash), library: new Library(hash), works: new Works(hash), paper: new Paper(hash), nave: new Nave(hash) }; }
   /* the objects are the same in every city, so they are grown once; the seed only decides who stands where */
   build(R, light, step) { if (this.job) return this.job; const run = this.run = {}; return this.job = this.#build(R, light, step, run).catch(e => { if (this.run === run) this.job = null; throw e; }); }
   async #build(R, light, step, run) {
@@ -109,7 +114,7 @@ export class City {
     { const F = rides(kit, doubleStairs), G = {}; for (const [k, g] of Object.entries(F)) G[k] = Array.isArray(g) ? g.map((x, i) => up(x, 180 + i)) : up(g, 200 + k.length); G.rails = rails(kit, this.track).map((q, i) => ({ ...q, W: up(q.g, 230) })); this.rides = G; } await tick();
     { const F = faceParts(kit); this.masks = { post: up(F.post, 170), hung: up(F.hung, 171) }; }
     this.nests = deepParts(kit, doubleStairs).map((L, i) => L.map((g, k) => up(g, 250 + i * 5 + k))); await tick();
-    for (const w of Object.values(this.own)) w.houses = this.hall.houses; this.up = up;
+    for (const w of Object.values(this.own)) w.houses = this.hall.houses; this.up = up; this.R = R;
     this.sum = b.reduce((s, x) => s + x.share, 0); this.b = b; this.side = side; this.open = open; this.arch = arch; await tick(); return this;
   }
   free() { if (!this.b) { this.job = null; return; } for (const x of this.b) x.W.free(); for (const W of [...this.side, ...this.arch, this.open, ...Object.values(this.rooms).flat(), ...this.leaf, this.frame, ...Object.values(this.masks), ...this.nests.flat(), ...Object.values(this.rides).flat().map(x => x.W || x)]) W.free(); this.sea.free(); for (const w of Object.values(this.own)) { for (const W of w.W ? Object.values(w.W).flat() : []) W.free(); w.W = null; } this.b = null; this.job = null; }
@@ -137,8 +142,8 @@ export class City {
   scene(kind, o) {
     const { seed, at, view, curl, solo, t = 0, water = 0, doors = true } = o; const dl = doors ? this.doorsNear(kind, seed, at, kind === 'mirrors' ? 1 : 2) : [], near = this.nearest(dl, at), openOf = d => near && d.key === near.key && near.dist < OPENS ? (x => x * x * (3 - 2 * x))(clamp((OPENS - near.dist) / 1.1, 0, 1)) : 0, eye = view.eye || [0, at[1], 0];
     const sea = water > 0 ? this.sea : null, extra = { doors: dl, openOf, leaf: this.leaf, frame: this.frame, sea, t, eye };
-    /* these two are only made when somebody goes there */
-    if (this.own[kind]) { const w = this.own[kind]; if (!w.W) w.W = Object.fromEntries(Object.entries(w.parts(kit)).map(([k, g], i) => [k, Array.isArray(g) ? g.map((x, j) => this.up(x, 300 + i * 9 + j)) : this.up(g, 300 + i * 9)])); return w.scene({ ...o, sea, eye }); }
+    /* these are only made when somebody goes there */
+    if (this.own[kind]) { const w = this.own[kind]; if (!w.W && w.extra) this.R.setParts(w.extra()); if (!w.W) w.W = Object.fromEntries(Object.entries(w.parts(kit)).map(([k, g], i) => [k, Array.isArray(g) ? g.map((x, j) => this.up(x, 300 + i * 9 + j)) : this.up(g, 300 + i * 9)])); return w.scene({ ...o, sea, eye }); }
     if (kind === 'deep') return this.deep.scene(this.nests, this.hall.houses, o);
     if (kind === 'hall') { this.stride = (o.bob || 0); return this.hall.scene(this.rooms, { ...o, ...extra }); }
     const q = SPAN[kind], P = q.p, items = [], bend = kind === 'tunnel' ? [TAU / (q.nx * P), 0] : kind === 'city' ? [0, curl * TAU / (q.nz * P)] : [0, 0], ci = Math.round(at[0] / P), cj = Math.round(at[2] / P), ball = kind === 'planet' ? o.ball : 0, { f, X, Y, fov, aspect } = view, tn = Math.tan(fov * Math.PI / 360), ty = Math.hypot(1, tn), tx = Math.hypot(1, tn * aspect);
@@ -183,7 +188,7 @@ export class City {
     const P = SPAN[kind].p; if (kind === 'mirrors') return 9; const i = Math.round(p[0] / P), j = Math.round(p[2] / P), c = this.cell(kind, seed, i, j); if (kind === 'fair' && c.ride !== 'house') { const Q = RIDES[c.ride]; return Q && Q.solid && p[1] < Q.h ? Math.hypot(p[0] - i * P, p[2] - j * P) - Q.solid : 9; } if (!c.b.field) return 9;
     const u = (p[0] - i * P) / c.s, w = (p[2] - j * P) / c.s, [ca, sa] = [[1, 0], [0, 1], [-1, 0], [0, -1]][c.turn]; if (Math.max(Math.abs(u), Math.abs(w)) > 2.6) return 9; return c.b.field.sd([ca * u - sa * w, p[1] / c.s - BASE, sa * u + ca * w]) * c.s;
   }
-  ground(kind, seed, p) { if (this.own[kind]) return 0; if (kind === 'hall') return Math.abs(p[0]) > .56 ? .035 : 0; const P = SPAN[kind].p; if (kind === 'mirrors') return .3; const i = Math.round(p[0] / P), j = Math.round(p[2] / P), c = this.cell(kind, seed, i, j), d = Math.max(Math.abs(p[0] - i * P), Math.abs(p[2] - j * P)); return kind !== 'fair' && d < 1.80 * c.s ? .30 * c.s : d < P / 2 - .24 ? .022 : 0; }
+  ground(kind, seed, p) { if (this.own[kind]) return this.own[kind].floor ? this.own[kind].floor(p, seed) : 0; if (kind === 'hall') return Math.abs(p[0]) > .56 ? .035 : 0; const P = SPAN[kind].p; if (kind === 'mirrors') return .3; const i = Math.round(p[0] / P), j = Math.round(p[2] / P), c = this.cell(kind, seed, i, j), d = Math.max(Math.abs(p[0] - i * P), Math.abs(p[2] - j * P)); return kind !== 'fair' && d < 1.80 * c.s ? .30 * c.s : d < P / 2 - .24 ? .022 : 0; }
 
   /* a round trip that keeps to the streets: under some bridges, over others, and back to where it began */
   route(kind, seed) {
