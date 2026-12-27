@@ -1,13 +1,14 @@
 /* people.js — who the figures are, and where they put their feet.
    Everybody has the same joints (hips at .50, knees at .27, shoulders at .80 of their height), so one
    piece of code walks them all. Men, women in a dress or in trousers, boys and girls; each a size of their own. */
-import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.17.0';
-import { cap, sm, ell } from './host.js?v=2.17.0';
-import { dot, sub, norm, lerp3 } from './vec.js?v=2.17.0';
+import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.18.0';
+import { cap, sm, ell } from './host.js?v=2.18.0';
+import { dot, sub, norm, lerp3 } from './vec.js?v=2.18.0';
 
 const soft = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, TAU = Math.PI * 2, P = k => zone(Z.PLAIN, k), O = k => zone(Z.ORN, k), M = k => zone(Z.METAL, k);
 /* sit: on an edge, with the shins hanging down. rest: on a stool of their own, for where the ground is flat; floor: right on it, knees up */
-export const PEOPLE = ['stand', 'walk', 'climb', 'sit', 'point', 'rest', 'floor'];
+/* fever: one arm up, a hand on the hip. cheer: both arms up. groove: fists in front. How they dance is in render.js, dance */
+export const PEOPLE = ['stand', 'walk', 'climb', 'sit', 'point', 'rest', 'floor', 'fever', 'cheer', 'groove'], DANCERS = { stand: 1, point: 2, fever: 3, cheer: 4, groove: 5 };
 export const SKIRT = 40;                                   // the piece of a dress that follows both legs (render.js, limbs)
 const KINDS = ['', 'dress', 'lady', 'boy', 'girl'], SHARE = [.32, .53, .71, .86, 1];
 const POSE = {
@@ -17,6 +18,9 @@ const POSE = {
   sit: { l: [[.05, .10, 0], [.07, .13, .20], [.07, -.10, .21]], r: [[-.05, .10, 0], [-.08, .13, .20], [-.08, -.09, .24]], la: [[.11, .40, .02], [.16, .25, .06], [.09, .16, .15]], ra: [[-.11, .40, .02], [-.17, .24, -.05], [-.16, .08, -.10]], lean: .03, drop: .40, by: -.045 },
   point: { l: [[.055, .50, 0], [.08, .27, .02], [.09, .03, 0]], r: [[-.055, .50, 0], [-.07, .27, -.01], [-.08, .03, -.03]], la: [[.115, .80, 0], [.22, .90, .10], [.30, 1.00, .20]], ra: [[-.115, .80, 0], [-.18, .66, -.03], [-.09, .56, .04]], lean: 0 }
 };
+POSE.fever = { ...POSE.stand, la: [[.115, .80, 0], [.215, .925, .03], [.295, 1.06, .05]], ra: [[-.115, .80, 0], [-.225, .68, -.035], [-.108, .575, .045]] };
+POSE.cheer = { ...POSE.stand, la: [[.115, .80, 0], [.208, .925, .015], [.225, 1.08, .03]], ra: [[-.115, .80, 0], [-.208, .925, .015], [-.225, 1.08, .03]] };
+POSE.groove = { ...POSE.stand, la: [[.115, .80, 0], [.186, .665, -.03], [.150, .700, .115]], ra: [[-.115, .80, 0], [-.186, .665, -.03], [-.150, .700, .115]] };
 POSE.rest = { ...POSE.sit, by: .13, ra: [[-.11, .40, .02], [-.165, .25, .05], [-.09, .17, .15]], stool: true };
 POSE.floor = { ...POSE.sit, by: -.035, l: [[.05, .10, 0], [.07, .205, .17], [.07, .072, .30]], r: [[-.05, .10, 0], [-.08, .165, .19], [-.08, .070, .35]], la: [[.11, .40, .01], [.165, .24, -.06], [.15, .07, -.15]], ra: [[-.11, .40, .02], [-.165, .27, .09], [-.10, .235, .19]], lean: -.01 };
 
@@ -48,7 +52,7 @@ const hair = kind => once(hairs, kind, () => {
 const bump = (x, w) => Math.exp(-x * x / (w * w));
 
 export function person(pose, kind = '') {
-  const Q = POSE[pose], dr = Q.drop || 0, L = Q.lean, by = Q.by || 0, hz = L * 1.6 + .008, she = kind === 'dress' || kind === 'lady', kid = kind === 'boy' || kind === 'girl', skirt = kind === 'dress' || kind === 'girl', hang = skirt && (pose === 'stand' || pose === 'point');
+  const Q = POSE[pose], dr = Q.drop || 0, L = Q.lean, by = Q.by || 0, hz = L * 1.6 + .008, she = kind === 'dress' || kind === 'lady', kid = kind === 'boy' || kind === 'girl', skirt = kind === 'dress' || kind === 'girl', hang = skirt && !!DANCERS[pose];
   const m = body(pose), V = m.v.slice(), out = [{ v: V, i: m.i }], b = new Builder(), big = kid ? 1.42 : she ? .96 : 1, NECK = .895;
   const heady = (x, y, z) => [x * big, NECK - dr + (y - NECK + dr) * big, hz + (z - hz) * big];
   if (kind) for (let i = 0; i < V.length; i += 9) {
