@@ -1,10 +1,10 @@
 /* fair.js — the carnival: rides built from the same parts, and a roller coaster
    that runs through all of it. The ground is y = 0; one round of the track fills
    four cells by six, and the fair repeats after that. */
-import { add, sub, mul, norm, cross, dot, clamp, mix } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { FIG } from './accrete.js?v=2.15.0';
-import { CRITTERS, ODDITIES, TALL, WALKERS } from './critters.js?v=2.15.0';
+import { add, sub, mul, norm, cross, dot, clamp, mix } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { FIG } from './accrete.js?v=2.16.0';
+import { CRITTERS, ODDITIES, TALL, WALKERS } from './critters.js?v=2.16.0';
 const PALE = 10, TAU = Math.PI * 2, UP = [0, 1, 0], XX = [1, 0, 0], ZZ = [0, 0, 1], I3 = [XX, UP, ZZ], G = { group: 1 }, sm = x => x * x * (3 - 2 * x);
 export const NX = 4, NZ = 6;
 const ring = a => [Math.sin(a), 0, Math.cos(a)], face = f => [cross(UP, f), UP, f];
@@ -50,10 +50,10 @@ export function rails(kit, tr) {
 }
 /* one car of the train, on its own axes: Z ahead, Y up, X to the side */
 const car = (kit, seed, nose) => { const q = kit(seed), { put, B, zk } = q; put('cube', [0, .052, 0], ...I3, [.070, .022, .125], { tile: 1 }); for (const s of [1, -1]) { put('cube', [s * .068, .092, -.01], ...I3, [.007, .035, .115], { tile: 1 }); for (const z of [.08, -.08]) put('gear12', [s * .083, .022, z], [0, 1, 0], [s, 0, 0], [0, 0, s], .024); } put('cube', [0, .092, -.122], ...I3, [.066, .036, .007], { tile: 1 }); if (nose) { put('skull', [0, .115, .150], ...I3, .062); put('ball', [0, .062, .150], ...I3, .040); for (const s of [1, -1]) put('horn', [s * .055, .13, .13], [0, 0, 1], norm([s, .6, .2]), cross(ZZ, norm([s, .6, .2])), .028); } else put('cube', [0, .095, .118], ...I3, [.066, .035, .008], { tile: 1 });
-  for (const s of [1, -1]) put(s > 0 ? 'point' : 'sit', [s * .030, .050, -.035], ...I3, FIG * .74, s > 0 ? { gait: 3, phase: 1.3 } : {}); return q.done(true); };
+  for (const s of [1, -1]) put(s > 0 ? 'point' : 'sit', [s * .030, .075, -.035], ...I3, FIG * .74, s > 0 ? { gait: 3, phase: 1.3 } : {}); return q.done(true); };
 const cabin = (kit, seed, kind) => { const q = kit(seed), { put } = q; put('rodm', [0, -.07, 0], ...I3, [.010, .07, .010]);
   if (kind === 'skull') { put('skull', [0, -.32, 0], ...I3, .19); put('flange', [0, -.15, 0], ...I3, .07); } else if (kind === 'pot') { put('teapot', [0, -.44, 0], ...I3, .24); put('stand', [0, -.17, 0], ...I3, FIG * .8, { gait: 3, phase: 1 }); }
-  else { put('dome', [0, -.18, 0], ...I3, .19); put('finial', [0, -.05, 0], ...I3, .02); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put('rodm', [x * .115, -.31, z * .115], ...I3, [.007, .14, .007]); put('drum', [0, -.50, 0], ...I3, [.17, .055, .17], { tile: 1 }); for (const s of [1, -1]) put('sit', [s * .055, -.42, 0], ...face([s, 0, .25].map((v, _, a) => v / Math.hypot(...a))), FIG * .85); put('ball', [0, -.23, 0], ...I3, .028, { house: 3 }); }
+  else { put('dome', [0, -.18, 0], ...I3, .19); put('finial', [0, -.05, 0], ...I3, .02); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put('rodm', [x * .115, -.31, z * .115], ...I3, [.007, .14, .007]); put('drum', [0, -.50, 0], ...I3, [.17, .055, .17], { tile: 1 }); for (const s of [1, -1]) put('rest', [s * .055, -.402, 0], ...face([s, 0, .25].map((v, _, a) => v / Math.hypot(...a))), FIG * .85); put('ball', [0, -.23, 0], ...I3, .028, { house: 3 }); }
   return q.done(true); };
 
 const HUB = [0, 2.62, 0], WHEEL = 1.98, SPIN = .16;
@@ -61,7 +61,7 @@ export const RIDES = {
   ferris: { r: 2.2, h: 5, solid: 1.1 }, carousel: { r: 1.7, h: 2.6, solid: 1.62 }, bigtop: { r: 2.1, h: 3.4, solid: 1.8 }, swings: { r: 1.9, h: 2.9, solid: .55 }, helter: { r: 1.4, h: 3.9, solid: 1.0 }, booths: { r: 2.0, h: 1.2, solid: 0 }, yard: { r: .1, h: 0, solid: 0 }
 };
 export function rides(kit, doubleStairs) {
-  const crowd = (q, r, n, y = .022) => { for (let i = 0; i < n; i++) { const a = (i + q.R()) / n * TAU, d = ring(a), p = q.R.pick(['stand', 'stand', 'point', 'sit']); q.who(p, [d[0] * r, y, d[2] * r], q.R.ok(.7) ? mul(d, -1) : d, p === 'point' ? { wave: 1 } : p === 'stand' ? { idle: 1 } : null); } };
+  const crowd = (q, r, n, y = .022) => { for (let i = 0; i < n; i++) { const a = (i + q.R()) / n * TAU, d = ring(a), p = q.R.pick(['stand', 'stand', 'point', 'rest']); q.who(p, [d[0] * r, y, d[2] * r], q.R.ok(.7) ? mul(d, -1) : d, p === 'point' ? { wave: 1 } : p === 'stand' ? { idle: 1 } : null); } };
   const turning = (q, rate, axis, c, fn) => { const B = q.B, n = new B.constructor(); fn(n); return [{ mesh: n.done(), rate, axis, c }]; };
   const circle = (r, y, n = 72) => Array.from({ length: n }, (_, i) => { const d = ring(i / n * TAU); return [d[0] * r, y, d[2] * r]; });
   /* cloth in stripes: a turned shape cut into slices of two colors */
@@ -92,7 +92,7 @@ export function rides(kit, doubleStairs) {
     const g = q.done(); g.keep = true; g.rings = turning(q, .75, UP, [0, 0, 0], b => { b.lathe([[0, H], [1.06, H]], 48, zone(Z.ORN, 6), { tu: 12, tv: 4 }); b.lathe([[1.06, H], [1.10, H + .04], [1.04, H + .24]], 48, zone(Z.BAND, 7), { tu: 24, tv: 5 }); stripes(b, [[1.04, H + .24], [.7, H + .36], [.35, H + .50], [.16, H + .60]], 20, zone(Z.PLAIN, 8), zone(PALE, 9)); }); return g; };
   const helter = seed => { const q = kit(seed), { put, B } = q, H = 3.0, R0 = y => mix(.74, .34, y / H); stripes(B, Array.from({ length: 13 }, (_, i) => [R0(i / 12 * H), i / 12 * H]), 16, zone(Z.PLAIN, 1), zone(PALE, 2));
     const at = (u, r) => { const y = mix(2.86, .16, u), a = u * TAU * 3.4, d = ring(a); return [d[0] * (R0(y) + r), y, d[2] * (R0(y) + r)]; }, n = 200; for (const [r, w] of [[.03, 0], [.27, 0]]) B.tube(Array.from({ length: n + 1 }, (_, i) => add(at(i / n, r), [0, .06, 0])), .016, 6, zone(Z.METAL, 3), { tu: 1 }); B.grid(n, 4, (u, v) => { const k = v * 2 - 1; return { p: add(at(u, .03 + .24 * v), [0, .05 * k * k - .02, 0]), n: UP, uv: [v, u * 60] }; }, zone(Z.BAND, 4)); B.grid(n, 1, (u, v) => ({ p: add(at(u, .03 + .24 * v), [0, -.035, 0]), n: [0, -1, 0], uv: [v, u * 60] }), zone(Z.PLAIN, 5));
-    for (let i = 0; i < 9; i++) { const u = (i + .5) / 9, p = at(u, .15), a = at(u + .004, .15), f = norm(sub(a, p)), X = norm(cross(UP, f)); put('sit', p, X, cross(f, X), f, FIG); } for (let i = 0; i < 40; i++) put('ball', add(at((i + .5) / 40, .30), [0, .06, 0]), ...I3, .024, { house: 3 });
+    for (let i = 0; i < 9; i++) { const u = (i + .5) / 9, p = at(u, .15), a = at(u + .004, .15), f = norm(sub(a, p)), X = norm(cross(UP, f)); put('floor', add(p, [0, -.018, 0]), X, cross(f, X), f, FIG); } for (let i = 0; i < 40; i++) put('ball', add(at((i + .5) / 40, .30), [0, .06, 0]), ...I3, .024, { house: 3 });
     put('flange', [0, H, 0], ...I3, .46); for (let i = 0; i < 8; i++) { const d = ring(i / 8 * TAU); put('rodm', add(mul(d, .33), [0, H + .22, 0]), ...I3, [.014, .22, .014]); } stripes(B, [[.50, H + .40], [.32, H + .56], [.16, H + .76], [.02, H + .95]], 16, zone(Z.PLAIN, 1), zone(PALE, 2)); put('who' in q ? 'stand' : 'stand', [0, H + .03, .1], ...I3, FIG); flag(q, [0, H + .9, 0], .4); B.lathe([[1.15, 0], [1.15, .05], [0, .05]], 48, zone(Z.ORN, 9), { tu: 20, tv: 4 }); crowd(q, 1.4, 9); return q.done(true); };
   const booths = seed => { const q = kit(seed), { put, B, R } = q; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3, f = ring(a), X = cross(UP, f), o = mul(f, .98), at = (x, y, z) => add(o, add(add(mul(X, x), [0, y, 0]), mul(f, z))), w = .40;
       put('cube', at(0, .17, .12), X, UP, f, [w, .15, .03], { tile: 1 }); put('cube', at(0, .33, .12), X, UP, f, [w + .03, .014, .07], { tile: 1 }); put('cube', at(0, .42, -.26), X, UP, f, [w, .40, .02], { tile: 1 }); for (const s of [1, -1]) { put('cube', at(s * w, .42, -.07), X, UP, f, [.012, .40, .20], { tile: 1 }); put('ball', at(s * (w - .04), .83, .30), ...I3, .030, { house: 3 }); }

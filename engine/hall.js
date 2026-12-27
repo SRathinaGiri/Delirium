@@ -4,13 +4,13 @@
    on the ceiling have it for a floor. A bay is one length of it: a floor, a ceiling, two
    walls of rooms and an arch. Which rooms stand where comes from the seed and the bay's
    number, and the numbers never run out, so nothing repeats. */
-import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { FIG } from './accrete.js?v=2.15.0';
-import { ODDITIES, WALKERS, CRITTERS } from './critters.js?v=2.15.0';
-import { face } from './faces.js?v=2.15.0';
-import { trail, snakeSkin } from './snakes.js?v=2.15.0';
-import { DOOR, PORTAL, surround, axes, leafAt } from './doors.js?v=2.15.0';
+import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { FIG } from './accrete.js?v=2.16.0';
+import { ODDITIES, WALKERS, CRITTERS } from './critters.js?v=2.16.0';
+import { face } from './faces.js?v=2.16.0';
+import { trail, snakeSkin } from './snakes.js?v=2.16.0';
+import { DOOR, PORTAL, surround, axes, leafAt } from './doors.js?v=2.16.0';
 
 const UP = [0, 1, 0], I3 = [[1, 0, 0], UP, [0, 0, 1]], IN = [-1, 0, 0];
 export const BAY = 1.6, WIDE = 1.1, HIGH = 1.1;
@@ -42,7 +42,7 @@ export function hallParts(kit, doubleStairs) {
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) { const c = Math.abs(xs[i] + xs[i + 1]) / 2; if (h && c < h[0] && Math.abs(zs[j] + zs[j + 1]) / 2 < h[1]) continue; patch(B, [xs[i], 0, zs[j]], ZZ, X, zs[j + 1] - zs[j], xs[i + 1] - xs[i], h ? z[3] : c < .28 ? z[0] : c < .3 ? z[1] : z[2], c < .28 ? 8.9 : 13); }
     if (h) { const d = .5, s = zone(Z.BAND, zk()), [a, b] = h; patch(B, [-a, -d, -b], ZZ, X, 2 * b, 2 * a, z[0], 5); patch(B, [a, -d, -b], ZZ, UP, 2 * b, d, s, 7); patch(B, [-a, -d, -b], UP, ZZ, d, 2 * b, s, 7); patch(B, [-a, -d, b], UP, X, d, 2 * a, s, 7); patch(B, [-a, -d, -b], X, UP, 2 * a, d, s, 7);
       for (const v of [1, -1]) { put('cube', [v * a, .005, 0], ...I3, [.018, .018, b + .018], { tile: 1 }); put('cube', [0, .005, v * b], ...I3, [a, .018, .018], { tile: 1 }); }
-      for (let i = 0; i < 4; i++) { const s = i & 1 ? 1 : -1, t = R.f(-.4, .4); who(R.pick(['sit', 'point', 'stand']), [s * (a + .07), 0, t], [-s, 0, 0], { idle: 1 }); } }
+      for (let i = 0; i < 4; i++) { const s = i & 1 ? 1 : -1, t = R.f(-.4, .4); const w = R.pick(['sit', 'point', 'stand']); who(w, w === 'sit' ? [s * (a - .002), .023, t] : [s * (a + .07), 0, t], [-s, 0, 0], { idle: 1 }); } }
     for (const x of [w2 - .02, .02 - w2]) rail(q, x, .02, .022);
     if (crawl) {
       const s = crawl & 1 ? 1 : -1, L = crawl === 3 ? [[[.35, -.22], [-.35, -.20], .10, 1.5], [[-.35, .22], [.35, .20], -.10, 1.5]] : [[[s * .36, -.26 * s], [-s * .36, .24 * s], crawl === 1 ? .15 : .12, crawl === 1 ? 1.5 : 2]], r = [0, .044, .036, .038][crawl];
@@ -71,7 +71,7 @@ export function hallParts(kit, doubleStairs) {
       const t = kind === 'cubby' ? .012 : .02, c = (z0 + z1) / 2, e = (y0 + y1) / 2; for (const v of [y0, y1]) put('cube', [0, v, c], ...I3, [t * 1.3, t, (z1 - z0) / 2 + t], { tile: 1 }); for (const v of [z0, z1]) { put('cube', [0, e, v], ...I3, [t * 1.3, h / 2, t], { tile: 1 }); if (kind !== 'cubby') for (const u of [y0, y1]) put('medal', [-t * 1.3, u, v], ZZ, IN, UP, t * 1.7); }
       /* who lives there, besides the object */
       const flip = over ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null, floorAt = over ? -y1 : y0, side = v => over ? -v : v;
-      if (kind === 'big' || kind === 'duplex') { const n = kind === 'big' ? 4 : 3, near = [.10, .13]; for (let i = 0; i < n; i++) { const s = i & 1 ? 1 : -1, zz = side(c) + s * R.f(.36, .50), p = [R.f(...near) + (i > 1 ? .12 : 0), floorAt, zz], f = R.ok(.6) ? [-1, 0, 0] : norm([R.f(.2, 1), 0, -s]); const w = R.pick(['sit', 'point', 'stand', 'stand']); who(w, p, f, w === 'point' ? { wave: 1 } : w === 'stand' ? { idle: 1 } : null, flip); }
+      if (kind === 'big' || kind === 'duplex') { const n = kind === 'big' ? 4 : 3, near = [.10, .13]; for (let i = 0; i < n; i++) { const s = i & 1 ? 1 : -1, zz = side(c) + s * R.f(.36, .50), p = [R.f(...near) + (i > 1 ? .12 : 0), floorAt, zz], f = R.ok(.6) ? [-1, 0, 0] : norm([R.f(.2, 1), 0, -s]); const w = R.pick(['rest', 'point', 'stand', 'stand']); who(w, p, f, w === 'point' ? { wave: 1 } : w === 'stand' ? { idle: 1 } : null, flip); }
         for (let i = 0; i < 6; i++) { const s = i & 1 ? 1 : -1, f = norm([-1, 0, -s * .4]), M = facing(f), g = v => over ? [v[0], -v[1], -v[2]] : v; put(R.pick(['turret', 'column', 'dome', 'drum', 'spring', 'finial', 'horn']), g([d - .07 - (i >> 1) * .13, floorAt, side(c) + s * ((z1 - z0) / 2 - .015)]), ...M.map(g), R.f(.028, .045) * (over || kind === 'duplex' ? .75 : 1)); } }
       /* shelves on the walls of the room, and everything that stands on them */
       if (kind === 'big' || kind === 'duplex') { const rows = kind === 'big' ? 3 : 2, tall = h / (rows + .35), size = tall * .40;
@@ -79,13 +79,13 @@ export function hallParts(kit, doubleStairs) {
               if (id === 'eyeball') { put('eyeball', [x, y + up * (size * .46 + .008), zz], cross(f, [1, 0, 0]), f, [1, 0, 0], size * .46, { tile: 1 }); ey.push(.6); } else if (id === 'skull') put('skull', [x, y + up * (size * .46 + .008), zz], ...M, size * .40); else if (id === 'lantern') put('lantern', [x, y + up * size * .8, zz], ...M, size * .38, { house: 3 }); else if (CRITTERS[id]) pet(id, [x, y + up * .008, zz], f, null, null, .62 * size / .13, Y); else if (id === 'sit') put('sit', [x, y + up * .008, zz - s * .02], ...M, Math.min(FIG, tall * .95)); else put(id, [x, y + up * .008, zz], ...M, size * (id === 'turret' || id === 'piston' ? .25 : ['finial', 'spring', 'hourglass', 'governor', 'scope', 'cuckoo'].includes(id) ? .33 : .40)); } } }
         /* a frieze of wheels round the back wall */ for (let i = 0; i < 9; i++) put(R.pick(['gear20', 'gear12', 'sun', 'medal', 'port', 'gear32']), [d - .012, mix(y0 + .08, y1 - .08, R()), mix(a + .1, a + L - .1, (i + .5) / 9)], ZZ, IN, [0, -1, 0], R.f(.05, .11) * (kind === 'big' ? 1 : .7)); }
       if (kind === 'cubby') { const f = IN, fl = R.ok(.35), g = v => fl ? [v[0], -v[1], -v[2]] : v, b = [.17, fl ? y1 : y0, c], M = facing(f).map(g), id = R.pick(['skull', 'eyeball', 'eyeball', 'sit', 'gear', 'turret', 'horn', 'drum', 'point', 'sun', 'spring', ...ODDITIES, 'cat', 'bird', 'frog', 'fish', 'snail']);
-        if (id === 'eyeball') { put('eyeball', [.17, e, c], ZZ, IN, [0, -1, 0], .155, { tile: 1 }); ey.push(.6); } else if (id === 'skull') put('skull', add(b, g([0, .155, 0])), ...M, .135); else if (id === 'sit' || id === 'point') { const F = facing(f); who(id, fl ? [b[0], -b[1], -b[2]] : b, F[2], id === 'point' ? { wave: 1 } : null, fl ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null); put('dome', b.map((v, i) => i ? v : v + .1), ...M, .05); }
+        if (id === 'eyeball') { put('eyeball', [.17, e, c], ZZ, IN, [0, -1, 0], .155, { tile: 1 }); ey.push(.6); } else if (id === 'skull') put('skull', add(b, g([0, .155, 0])), ...M, .135); else if (id === 'sit' || id === 'point') { const F = facing(f); who(id === 'sit' ? 'rest' : id, fl ? [b[0], -b[1], -b[2]] : b, F[2], id === 'point' ? { wave: 1 } : null, fl ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null); put('dome', b.map((v, i) => i ? v : v + .1), ...M, .05); }
         else if (CRITTERS[id]) pet(id, b, f, null, null, id === 'bird' ? 1.05 : 1.25, M[1]); else if (id === 'clock' || id === 'fan') put(id, [.12, e, c], ZZ, IN, [0, -1, 0], .165); else if (id === 'gear' || id === 'sun') { put(id === 'sun' ? 'sun' : 'gear20', [.2, e, c], ZZ, IN, [0, -1, 0], id === 'sun' ? .13 : .15); } else put(id, b, ...M, id === 'turret' ? .085 : id === 'spring' || ODDITIES.includes(id) ? .135 : .14); }
       if (kind === 'stairs') { const P = []; for (let i = 0; i <= 200; i++) { const u = i / 200, r = u * Math.PI * 2 * 1.12 + 2.2; P.push([.55 + Math.sin(r) * .36, y0 + .05 + u * (h - .13), c + Math.cos(r) * .36]); } doubleStairs(q, P, .10, .16); put('column', [.55, y0, c], ...I3, [.07, h / 3.96, .07], { tile: 1 }); put('eyeball', [.55, y0 + .30, c], ZZ, IN, [0, -1, 0], .13, { tile: 1 }); ey.push(.6); }
     });
     /* the piers between the rooms: pipes, dials, and little ledges with someone on them */
     if (kind !== 'cubby' && kind !== 'den' && kind !== 'doll' && kind !== 'masks') for (const s of [1, -1]) { const c = s * .685; for (const o of [-.055, .055]) put('rodm', [-.012, HIGH / 2, c + o], ...I3, [.009, HIGH / 2, .009], { tile: 1 });
-      for (let i = 0; i < 6; i++) { const y = .17 + i * .145, id = R.pick(['gauge', 'port', 'sun', 'gear20', 'housing', 'medal', 'ledge', 'ledge', 'eye']); if (id === 'eye') { put('eyeball', [-.008, y, c], ZZ, IN, [0, -1, 0], .045, { tile: 1 }); ey.push(.5); } else if (id === 'ledge') { const v = i > 2 ? -1 : 1, M = v < 0 ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null; put('dome', [-.03, y - v * .035, c], [1, 0, 0], [0, -v, 0], [0, 0, -v], .042); put('cube', [-.035, y - v * .03, c], ...I3, [.04, .006, .06], { tile: 1 }); who('sit', v < 0 ? [-.035, -(y + .024), -c] : [-.035, y - .024, c], IN, null, M); i += v > 0 ? 1 : 0; } else put(id, [-.004, y, c], ZZ, IN, [0, -1, 0], id === 'housing' ? .04 : .052); } }
+      for (let i = 0; i < 6; i++) { const y = .17 + i * .145, id = R.pick(['gauge', 'port', 'sun', 'gear20', 'housing', 'medal', 'ledge', 'ledge', 'eye']); if (id === 'eye') { put('eyeball', [-.008, y, c], ZZ, IN, [0, -1, 0], .045, { tile: 1 }); ey.push(.5); } else if (id === 'ledge') { const v = i > 2 ? -1 : 1, M = v < 0 ? [[1, 0, 0], [0, -1, 0], [0, 0, -1]] : null; put('dome', [-.03, y - v * .035, c], [1, 0, 0], [0, -v, 0], [0, 0, -v], .042); put('cube', [-.035, y - v * .03, c], ...I3, [.04, .006, .06], { tile: 1 }); who('sit', v < 0 ? [-.059, -(y + .024), -c] : [-.059, y - .024, c], IN, null, M); i += v > 0 ? 1 : 0; } else put(id, [-.004, y, c], ZZ, IN, [0, -1, 0], id === 'housing' ? .04 : .052); } }
     if (kind === 'door') {
       const panel = (z0, y0, a, b, t) => put('cube', [-.006, y0 + b, z0], ...I3, [t, b, a], { tile: 1 });
       for (const [c, flip] of [[-.42, 0], [.40, 1]]) { const g = y => flip ? HIGH - y : y, H = .33; panel(c, flip ? HIGH - 2 * H - .035 : .035, .185, H, .016); for (const s of [1, -1]) for (const [y, b] of [[.17, .10], [.47, .16]]) put('cube', [-.022, g(y), c + s * .085], ...I3, [.012, b, .065], { tile: 1 }); for (const s of [1, -1]) put('cube', [-.01, g(H + .03), c + s * .20], ...I3, [.025, H + .02, .017], { tile: 1 }); put('cube', [-.01, g(2 * H + .06), c], ...I3, [.03, .02, .235], { tile: 1 }); put('sun', [-.02, g(2 * H + .165), c], ZZ, IN, [0, -1, 0], .062); put('ball', [-.05, g(.32), c + .145], ...I3, .016, { house: 3 }); put('eyeball', [-.028, g(.655), c], ZZ, IN, [0, -1, 0], .03, { tile: 1 }); ey.push(.5);

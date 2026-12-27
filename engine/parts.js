@@ -1,12 +1,13 @@
 /* parts.js — the machine vocabulary. Every part stands on y = 0 and grows
    along +Y, so placing it on a surface is only a matter of pointing Y along the
    normal. Unit footprint: radius 1 (gears: pitch radius 1). */
-import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.15.0';
-import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.15.0';
-import { fractalParts } from './fractals.js?v=2.15.0';
-import { maskPart } from './faces.js?v=2.15.0';
-import { critterParts } from './critters.js?v=2.15.0';
-import { skullRaw, cap, sm, ell, sph } from './host.js?v=2.15.0';
+import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.16.0';
+import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.16.0';
+import { fractalParts } from './fractals.js?v=2.16.0';
+import { maskPart } from './faces.js?v=2.16.0';
+import { peopleParts, PEOPLE } from './people.js?v=2.16.0';
+import { critterParts } from './critters.js?v=2.16.0';
+import { skullRaw } from './host.js?v=2.16.0';
 
 const TAU = Math.PI * 2, X = [1, 0, 0], Y = [0, 1, 0], W = [0, 0, 1];
 const O = k => zone(Z.ORN, k), P = k => zone(Z.PLAIN, k), M = k => zone(Z.METAL, k), D = k => zone(Z.MEDAL, k), B = k => zone(Z.BAND, k), K = k => zone(Z.DARK, k);
@@ -34,31 +35,6 @@ function gear(b, teeth, spokes, th) {
   b.lathe([[.27, -.02], [.27, th * 1.25], [.22, th * 1.5], [.22, th * 1.5, D(5)], [0, th * 1.5]], 24, P(6), { tu: 4 });
   b.lathe([[.29, th * 1.02], [.29, th * 1.3], [.27, th * 1.3]], 24, M(7));
   b.lathe([[.07, th * 1.5], [.07, th * 1.8], [0, th * 1.9]], 8, M(8));
-}
-
-function person(pose) {
-  const c = (p, a, b, r0, r1) => cap(p, ...a, ...b, r0, r1);
-  const J = {
-    stand: { hip: .50, l: [[.055, .50, 0], [.07, .27, .015], [.075, .03, -.01]], r: [[-.055, .50, 0], [-.065, .27, .02], [-.075, .03, .01]], la: [[.115, .80, 0], [.172, .64, 0], [.176, .485, .012]], ra: [[-.115, .80, 0], [-.172, .64, 0], [-.176, .485, .012]], lean: 0 },
-    walk: { l: [[.05, .50, 0], [.055, .30, .11], [.06, .04, .07]], r: [[-.05, .50, 0], [-.055, .28, -.03], [-.06, .09, -.19]], la: [[.11, .80, .02], [.16, .65, -.09], [.15, .52, -.04]], ra: [[-.11, .80, .02], [-.15, .66, .10], [-.13, .60, .22]], lean: .03 },
-    climb: { l: [[.05, .50, 0], [.09, .42, .17], [.08, .20, .15]], r: [[-.05, .50, 0], [-.07, .27, .05], [-.07, .04, .02]], la: [[.11, .80, .02], [.17, .92, .10], [.12, 1.07, .16]], ra: [[-.11, .80, .02], [-.17, .72, .11], [-.13, .86, .20]], lean: .05 },
-    sit: { l: [[.05, .10, 0], [.07, .13, .20], [.07, -.10, .21]], r: [[-.05, .10, 0], [-.08, .13, .20], [-.08, -.09, .24]], la: [[.11, .40, .02], [.16, .25, .06], [.09, .16, .15]], ra: [[-.11, .40, .02], [-.17, .24, -.05], [-.16, .08, -.10]], lean: .03, drop: .40 },
-    point: { l: [[.055, .50, 0], [.08, .27, .02], [.09, .03, 0]], r: [[-.055, .50, 0], [-.07, .27, -.01], [-.08, .03, -.03]], la: [[.115, .80, 0], [.22, .90, .10], [.30, 1.00, .20]], ra: [[-.115, .80, 0], [-.18, .66, -.03], [-.09, .56, .04]], lean: 0 }
-  }[pose], dr = J.drop || 0, L = J.lean;
-  const f = p => {
-    let d = ell(p, 0, .69 - dr, L * .5, .105, .17, .068);
-    d = sm(d, ell(p, 0, .52 - dr, 0, .088, .075, .068), .05);
-    d = sm(d, c(p, [0, .82 - dr, L], [0, .90 - dr, L * 1.3], .034), .03);
-    for (const [q, r0, r1, r2] of [[J.l, .056, .042, .026], [J.r, .056, .042, .026], [J.la, .034, .028, .021], [J.ra, .034, .028, .021]]) d = sm(d, Math.min(c(p, q[0], q[1], r0, r1), c(p, q[1], q[2], r1, r2)), .025);
-    for (const q of [J.l, J.r]) d = sm(d, c(p, q[2], [q[2][0], q[2][1] - .012, q[2][2] + .06], .021), .02);
-    return Math.min(d, ell(p, 0, .955 - dr, L * 1.6 + .008, .052, .068, .060));
-  };
-  const zf = p => { const y = p[1] + dr; return y > .885 && Math.abs(p[0]) < .07 ? P(1) : y > .80 && Math.abs(p[0]) > .125 ? P(1) : y > .545 ? P(2) : P(3); };
-  const m = dress(surfaceNets(f, [-.36, -.16, -.32], [.36, 1.14, .36], .021), zf);
-  /* a belt over the line where shirt meets trousers */
-  const b = new Builder(); b.tube(Array.from({ length: 20 }, (_, i) => [Math.cos(i / 20 * TAU) * .092, .548 - dr, Math.sin(i / 20 * TAU) * .071 + L * .2]), .015, 6, M(4), { closed: true, tu: 1 });
-  const e = b.done(), n = m.v.length / 9, v = new Float32Array(m.v.length + e.v.length), ix = new Uint32Array(m.i.length + e.i.length);
-  v.set(m.v); v.set(e.v, m.v.length); ix.set(m.i); ix.set(e.i.map(k => k + n), m.i.length); return { v, i: ix };
 }
 
 export function buildParts() {
@@ -137,8 +113,8 @@ export function buildParts() {
   T.link = make(b => b.tube(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, c = Math.cos(a), s = Math.sin(a); return [s * .48, c * .5 + Math.sign(c) * .42, 0]; }), .17, 6, M(1), { closed: true, tu: 1 }));
   T.skull = dress(surfaceNets(p => skullRaw(p), [-.9, -1.1, -1.25], [.9, 1.5, 1.0], .062), () => zone(Z.BONE, 1));
   T.lantern = make(b => { b.lathe([[0, -2.0], [.5, -1.9], [.6, -1.75]], 12, M(1)); b.lathe([[.5, -1.75], [.62, -1.1], [.5, -.6]], 12, O(2), { tu: 4 }); b.lathe([[.66, -.6], [.6, -.45], [.2, -.2], [.12, 0], [0, 0]], 12, M(3)); });
-  T.stand = person('stand'); T.walk = person('walk'); T.climb = person('climb'); T.sit = person('sit'); T.point = person('point');
+  peopleParts(T);
   T.mask = maskPart(); Object.assign(T, critterParts(), fractalParts());
   return T;
 }
-export const PEOPLE = ['stand', 'walk', 'climb', 'sit', 'point'];
+export { PEOPLE };

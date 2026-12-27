@@ -5,11 +5,11 @@
    side the whole flight sinks, so that its end meets its beginning. As one walks, the place
    where it sinks walks too, and is always on the other side.
    The traveller moves over flat ground: the stairs underfoot are always at y = 0. */
-import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { FIG, RISE, RUN } from './accrete.js?v=2.15.0';
-import { face } from './faces.js?v=2.15.0';
-import { ODDITIES } from './critters.js?v=2.15.0';
+import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { FIG, RISE, RUN, TREAD } from './accrete.js?v=2.16.0';
+import { face } from './faces.js?v=2.16.0';
+import { ODDITIES } from './critters.js?v=2.16.0';
 const TAU = Math.PI * 2, UP = [0, 1, 0], X = [1, 0, 0], ZZ = [0, 0, 1], I3 = [X, UP, ZZ];
 export const SIDE = 2, HALF = .27, STEPS = 48, LIFT = STEPS * RISE, CLIMB = 4 * LIFT, APART = 9.6;
 const T0 = STEPS * RUN / 2, DEEP = .95, PAR = .127;
@@ -20,9 +20,9 @@ const turnBy = k => [[[1, 0], [0, 1]], [[0, -1], [1, 0]], [[-1, 0], [0, -1]], [[
 function lane(o) {
   const r = SIDE + o, n0 = Math.max(2, Math.round((r - T0) / RUN / 2) * 2), c = Math.min(.20, r - T0), at = u => {        // u: from -r to r along the side
     const e = r - Math.abs(u); if (e >= c) return [r, u]; const a = (1 - e / c) * Math.PI / 4, s = Math.sign(u); return [r - c + c * Math.cos(a), s * (r - c + c * Math.sin(a))]; };
-  const P = []; for (let i = 0; i <= n0; i++) P.push([mix(-r, -T0, i / n0), 0]); for (let i = 1; i <= STEPS; i++) P.push([-T0 + i * RUN, i * RISE]); for (let i = 1; i <= n0; i++) P.push([mix(T0, r, i / n0), LIFT]);
+  const P = []; const e0 = T0 + RUN / 2; for (let i = 0; i <= n0; i++) P.push([mix(-r, -e0, i / n0), 0]); for (let i = 1; i <= STEPS; i++) P.push([-T0 + (i - .5) * RUN, i * RISE]); for (let i = 1; i <= n0; i++) P.push([mix(e0 - RUN, r, i / n0), LIFT]);          // every point in the middle of its step
   const L = P.map(([u, y]) => { const [x, z] = at(u); return [x, y, z]; }), N = L.length - 1, [m] = [turnBy(1)], on = p => [m[0][0] * p[0] + m[0][1] * p[2], p[1] + LIFT, m[1][0] * p[0] + m[1][1] * p[2]], back = p => [p[2], p[1] - LIFT, -p[0]];
-  return { path: [back(L[N - 1]), ...L, on(L[1]), on(L[2])], n: N };
+  return { path: [back(L[N - 1]), ...L, on(L[1]), on(L[2])].map(p => [p[0], p[1] + TREAD, p[2]]), n: N };
 }
 function stairParts(kit) {
   const side = seed => {
@@ -38,7 +38,7 @@ function stairParts(kit) {
     /* arches with somebody in them, faces, wheels and lamps along both walls */
     const slope = norm([0, RISE, RUN]); for (let i = 0; i < 8; i++) { const zz = -T0 + (i + .5) * T0 / 4, h = (zz + T0) / RUN * RISE - .50; for (const v of [1, -1]) { const f = [v, 0, 0], x = SIDE + v * HALF, M = [cross(UP, f), UP, f], F = [cross([0, -1, 0], f), f, [0, -1, 0]];
       if (i % 4 === 1) { face(q, [x + v * .10, h + .02, zz], f, UP, .20, ey); put('drum', [x - v * .02, h + .02, zz], ...F.map((e, j) => j === 1 ? f : e), [.17, .10, .205], { tile: 1 }); }
-      else if (i % 2 === 0) { B.quad(...(v > 0 ? [[x + .002, h - .15, zz + .075], [x + .002, h - .15, zz - .075], [x + .002, h + .13, zz - .075], [x + .002, h + .13, zz + .075]] : [[x - .002, h - .15, zz - .075], [x - .002, h - .15, zz + .075], [x - .002, h + .13, zz + .075], [x - .002, h + .13, zz - .075]]), zone(Z.DARK, 40)); for (const e of [1, -1]) put('column', [x + v * .012, h - .15, zz + e * .09], ...I3, [.016, .28 / 3.96, .016], { tile: 1 }); put('cube', [x + v * .02, h + .145, zz], ...I3, [.03, .014, .115], { tile: 1 }); put('cube', [x + v * .03, h - .162, zz], ...I3, [.05, .010, .115], { tile: 1 }); who(R.pick(['point', 'sit', 'stand']), [x + v * .035, h - .152, zz], f, { wave: 1 }); put('sun', [x, h + .20, zz], ...F, .055); }
+      else if (i % 2 === 0) { B.quad(...(v > 0 ? [[x + .002, h - .15, zz + .075], [x + .002, h - .15, zz - .075], [x + .002, h + .13, zz - .075], [x + .002, h + .13, zz + .075]] : [[x - .002, h - .15, zz - .075], [x - .002, h - .15, zz + .075], [x - .002, h + .13, zz + .075], [x - .002, h + .13, zz - .075]]), zone(Z.DARK, 40)); for (const e of [1, -1]) put('column', [x + v * .012, h - .15, zz + e * .09], ...I3, [.016, .28 / 3.96, .016], { tile: 1 }); put('cube', [x + v * .02, h + .145, zz], ...I3, [.03, .014, .115], { tile: 1 }); put('cube', [x + v * .03, h - .162, zz], ...I3, [.05, .010, .115], { tile: 1 }); { const w = R.pick(['point', 'sit', 'stand']); who(w, [x + v * (w === 'sit' ? .064 : .035), h - .152, zz], f, { wave: 1 }); } put('sun', [x, h + .20, zz], ...F, .055); }
       else { put('gear20', [x, h, zz], ...F, .13); put('eyeball', [x + v * .02, h, zz], ...F, .06, { tile: 1 }); ey.push(.5); } } put('ball', [SIDE + HALF + .05, h - .32, zz + .2], ...I3, .036, { house: 3 }); put('lantern', [SIDE, h - .455, zz], ...I3, .055, { house: 3 }); }
     /* rails: posts, a bar that follows the steps, and round the corner */
     const post = (x, h, zz, ball) => { put('rodm', [x, h + PAR / 2, zz], ...I3, [.0055, PAR / 2, .0055], { seed: s0 + 30 }); if (ball) put('ball', [x, h + PAR + .016, zz], ...I3, .017, { seed: s0 + 31, house: 3 }); }, bar = P => B.tube(P, .0095, 6, zone(Z.METAL, 41), { tu: 1 });
@@ -54,7 +54,7 @@ function stairParts(kit) {
     put('ball', p(0, -2.55, 0), ...I3, .07, { house: 3 }); const g = q.done(true); g.eyeWide = ey; return g; };
   /* what holds up the one in the middle */
   const core = seed => { const q = kit(seed), { put, B } = q, y0 = -1.35; B.lathe([[0, y0 - 2.4], [.12, y0 - 2.1], [.5, y0 - .9], [1.05, y0 - .38], [1.18, y0 - .30], [1.18, y0 - .16], [1.05, y0 - .10], [1.05, y0]], 48, zone(Z.ORN, 1), { tu: 26, tv: 4 }); B.lathe([[1.05, y0], [0, y0]], 48, zone(Z.BAND, 2), { tu: 24, tv: 5 });
-    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = [Math.sin(a), 0, Math.cos(a)]; put('ball', add(mul(d, 1.19), [0, y0 - .23, 0]), ...I3, .045, { house: 3 }); if (i % 2) put(q.R.pick(ODDITIES), add(mul(d, .92), [0, y0, 0]), cross(UP, d), UP, d, .10); else q.who(q.R.pick(['point', 'stand', 'sit']), add(mul(d, .95), [0, y0, 0]), d, { wave: 1 }); } put('eyeball', [0, y0 - 2.45, 0], X, [0, -1, 0], [0, 0, -1], .2, { tile: 1 }); const g = q.done(true); g.eyeWide = [1.2]; return g; };
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = [Math.sin(a), 0, Math.cos(a)]; put('ball', add(mul(d, 1.19), [0, y0 - .23, 0]), ...I3, .045, { house: 3 }); if (i % 2) put(q.R.pick(ODDITIES), add(mul(d, .92), [0, y0, 0]), cross(UP, d), UP, d, .10); else q.who(q.R.pick(['point', 'stand', 'rest']), add(mul(d, .95), [0, y0, 0]), d, { wave: 1 }); } put('eyeball', [0, y0 - 2.45, 0], X, [0, -1, 0], [0, 0, -1], .2, { tile: 1 }); const g = q.done(true); g.eyeWide = [1.2]; return g; };
   return { side: side(501), pier: [0, 1, 2, 3].map(i => pier(511 + i, i)), core: core(521) };
 }
 /* how far the stairs rise and sink, seen from a spot. In the open middle they lie level, so that nothing whirls round there,

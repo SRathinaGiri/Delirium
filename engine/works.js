@@ -2,11 +2,11 @@
    A catwalk runs down the middle, along z. On both sides stand trains of wheels whose teeth really
    mesh, from one length into the next; between them come gates of ring gears, stamps, pendulums and
    a balance wheel. Everything that turns does so in the drawing; what goes to and fro is placed anew. */
-import { add, mul, mad, cross, clamp, mix, norm, smooth } from './vec.js?v=2.15.0';
-import { Builder, Z, zone } from './build.js?v=2.15.0';
-import { RUN } from './accrete.js?v=2.15.0';
-import { ODDITIES } from './critters.js?v=2.15.0';
-import { UP, X, ZZ, TAU, seat, unseat, gather, heading } from './place.js?v=2.15.0';
+import { add, mul, mad, cross, clamp, mix, norm, smooth } from './vec.js?v=2.16.0';
+import { Builder, Z, zone } from './build.js?v=2.16.0';
+import { RUN } from './accrete.js?v=2.16.0';
+import { ODDITIES } from './critters.js?v=2.16.0';
+import { UP, X, ZZ, TAU, seat, unseat, gather, heading } from './place.js?v=2.16.0';
 /* one module of .16, so a wheel of n teeth has the radius .08 n. A 24 and a 16 at this angle mesh on both sides at once */
 const MOD = .08, REACH = 40 * MOD, LEAN = Math.PI / 8; export const LONG = 2 * REACH * Math.cos(LEAN); const RISE = REACH * Math.sin(LEAN), W = .32, HALF = .42, SIDE = 1.30, GATE = .72, HOLE = .80, STAMP = 1.22, SWING = 1.02, BAL = 1.80;
 const KINDS = ['train', 'gate', 'stamps', 'pendulums', 'balance'], HIGH = { train: 1.15, gate: GATE, stamps: .56, pendulums: .50, balance: .72 }, MARKS = { stamps: [.2, .5, .8], pendulums: [.14, .38, .62, .86] };
@@ -39,7 +39,7 @@ function base(kit, seed) {
     const x = s * 3.45, y0 = -2.6, y1 = 4.6, uv = [[0, 0], [0, 3], [2.6, 3], [2.6, 0]], v = [[x, y0, 0], [x, y1, 0], [x, y1, L], [x, y0, L]]; B.quad(...(s > 0 ? v : v.slice().reverse()), zone(Z.ORN, zk()), s > 0 ? uv : uv.slice().reverse());
     for (const [y, z, r] of [[2.9, z24, .75], [-1.3, z24, .6], [1.0, z16, .5]]) put('medal', [x - s * .01, y, z], cross([-s, 0, 0], UP), [-s, 0, 0], UP, r, { tile: 1 });
     /* small life along the way: a machinist on the beam, a curiosity on a bracket */
-    who('sit', [s * 1.60, y16 + .137, z24 + .5], [-s, 0, 0]); who('stand', [s * 1.60, y16 + .135, z24 - .4], [0, 0, 1], { path: Array.from({ length: 12 }, (_, i) => [s * 1.60, y16 + .135, z24 - .4 + (i - 6) * RUN]), at: 5, dir: 1 });
+    who('sit', [s * 1.566, y16 + .135, z24 + .5], [-s, 0, 0]); who('stand', [s * 1.60, y16 + .135, z24 - .4], [0, 0, 1], { path: Array.from({ length: 12 }, (_, i) => [s * 1.60, y16 + .135, z24 - .4 + (i - 6) * RUN]), at: 5, dir: 1 });
     put('cube', [s * .72, .30, z16], X, UP, ZZ, [.16, .012, .16], { tile: 1 }); put('rodm', [s * .72, -.8, z16], X, UP, ZZ, [.016, 1.1, .016]); put(R.pick(ODDITIES), [s * .72, .312, z16], [0, 0, -s], UP, [-s, 0, 0].map(v => v), .15);
   }
   /* the great wheels below and above, lying flat */
@@ -53,15 +53,15 @@ function frame(kit, seed, kind) {
   if (kind === 'gate') { for (const [z, s] of [[.5 * L - .2, 1], [.5 * L + .2, -1]]) { put('ring36', [0, GATE, z], UP, ZZ, cross(UP, ZZ), [1.02, .09, 1.02], { spin: s * .30, tile: 2 }); const a = Math.PI / 16, x = [Math.sin(a), Math.cos(a), 0]; put('cog16', [0, GATE + 1.02 * (1 + 16 / 36), z], x, ZZ, cross(x, ZZ), [1.02 * 16 / 36, .08, 1.02 * 16 / 36], { spin: -s * .30 * 36 / 16, tile: 1 }); } beam(3.0, L / 2); for (const s of [1, -1]) put('cube', [s * .16, 2.55, L / 2], X, UP, ZZ, [.05, .5, .05], { tile: 1 }); put('rodm', [0, GATE + 1.02 * (1 + 16 / 36), L / 2], X, ZZ, UP, [.05, .42, .05]); }
   if (kind === 'stamps') for (const k of MARKS.stamps) { const z = k * L; beam(3.0, z); put('flange', [0, 2.90, z], X, [0, -1, 0], ZZ, .30, { tile: 1 }); for (const s of [1, -1]) { put('rodm', [s * .46, 2.25, z], X, UP, ZZ, [.022, .75, .022]); put('ball', [s * .46, 1.50, z], X, UP, ZZ, .05, { house: 3 }); } }
   if (kind === 'pendulums') for (const k of MARKS.pendulums) { beam(3.22, k * L + .16); put('drum', [0, 3.1, k * L - .06], X, ZZ, UP, [.12, .12, .12], { tile: 1 }); }
-  if (kind === 'balance') { beam(3.0, L / 2); put('drum', [0, BAL + .16, L / 2], X, UP, ZZ, [.16, .10, .16], { tile: 1 }); put('rodm', [0, 2.5, L / 2], X, UP, ZZ, [.045, .6, .045]); for (const d of [-1, 1]) { put('cube', [d * 1.0, 2.62, L / 2], [0, 1, 0], X, ZZ, [.36, .05, .09], { tile: 1 }); who('sit', [d * .8, 3.095, L / 2 - .08], [0, 0, -1]); } }
+  if (kind === 'balance') { beam(3.0, L / 2); put('drum', [0, BAL + .16, L / 2], X, UP, ZZ, [.16, .10, .16], { tile: 1 }); put('rodm', [0, 2.5, L / 2], X, UP, ZZ, [.045, .6, .045]); for (const d of [-1, 1]) { put('cube', [d * 1.0, 2.62, L / 2], [0, 1, 0], X, ZZ, [.36, .05, .09], { tile: 1 }); who('sit', [d * .8, 3.09, L / 2 - .104], [0, 0, -1]); } }
   if (kind === 'train') { for (const s of [1, -1]) for (const z of [.12, .5, .88]) { put('cube', [s * .74, -.5, z * L], X, UP, ZZ, [.11, .5, .11], { tile: 1 }); put(z === .5 ? 'corkscrew' : 'spring', [s * .74, .0, z * L], X, UP, ZZ, z === .5 ? .30 : .12, { spin: z === .5 ? s * .8 : 0, tile: 1 }); } }
   return q.done(true);
 }
 /* and what goes to and fro. All of these are made round the point about which they move */
 function movers(kit) {
   const S = kit(781), P = kit(782), B = kit(783), O = {};
-  { const { put, who } = S; put('rodm', [0, 1.5, 0], X, UP, ZZ, [.07, 1.2, .07], { tile: 1 }); put('drum', [0, .02, 0], X, UP, ZZ, [.36, .22, .36], { tile: 2 }); put('flange', [0, .26, 0], X, UP, ZZ, .30, { tile: 1 }); put('medal', [0, .015, 0], X, [0, -1, 0], [0, 0, -1], .30, { tile: 1 }); for (const s of [1, -1]) { put('cube', [s * .42, .16, 0], X, UP, ZZ, [.09, .05, .09], { tile: 1 }); who('stand', [s * .27, .26, .1], [0, 0, -1], { wave: 0, idle: 1 }); } O.stamp = S.done(true); }
-  { const { put, who, B: b } = P; const len = 3.1 - SWING - .30; put('rodm', [0, -len / 2, 0], X, UP, ZZ, [.030, len / 2, .030], { tile: 1 }); for (const s of [1, -1]) put('medal', [0, -len, s * .005], X, [0, 0, s], cross(X, [0, 0, s]), .30, { tile: 1 }); b.lathe([[.31, -.05], [.33, 0], [.31, .05]], 32, zone(Z.METAL, 3), { c: [0, -len, 0], Y: ZZ, X }); put('eyeball', [0, -len * .45, -.05], X, [0, 0, -1], UP, .075); who('sit', [0, -len + .32, 0], [0, 0, -1]); O.pendulum = P.done(true); }
+  { const { put, who } = S; put('rodm', [0, 1.5, 0], X, UP, ZZ, [.07, 1.2, .07], { tile: 1 }); put('drum', [0, .02, 0], X, UP, ZZ, [.36, .22, .36], { tile: 2 }); put('flange', [0, .26, 0], X, UP, ZZ, .30, { tile: 1 }); put('medal', [0, .015, 0], X, [0, -1, 0], [0, 0, -1], .30, { tile: 1 }); for (const s of [1, -1]) { put('cube', [s * .42, .16, 0], X, UP, ZZ, [.09, .05, .09], { tile: 1 }); who('stand', [s * .465, .211, 0], [0, 0, -1], { wave: 0, idle: 1 }); } O.stamp = S.done(true); }
+  { const { put, who, B: b } = P; const len = 3.1 - SWING - .30; put('rodm', [0, -len / 2, 0], X, UP, ZZ, [.030, len / 2, .030], { tile: 1 }); for (const s of [1, -1]) put('medal', [0, -len, s * .005], X, [0, 0, s], cross(X, [0, 0, s]), .30, { tile: 1 }); b.lathe([[.31, -.05], [.33, 0], [.31, .05]], 32, zone(Z.METAL, 3), { c: [0, -len, 0], Y: ZZ, X }); put('eyeball', [0, -len * .45, -.05], X, [0, 0, -1], UP, .075); who('sit', [0, -len + .332, -.012], [0, 0, -1]); O.pendulum = P.done(true); }
   { const { put, B: b } = B; put('ring36', [0, 0, 0], X, UP, ZZ, [.96, .07, .96], { tile: 2 }); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, d = [Math.cos(a), 0, Math.sin(a)]; put('cube', mul(d, .42), d, UP, cross(d, UP), [.42, .035, .05], { tile: 1 }); } put('drum', [0, -.08, 0], X, UP, ZZ, [.16, .08, .16], { tile: 1 }); put('medal', [0, -.085, 0], X, [0, -1, 0], [0, 0, -1], .15); const c = []; for (let i = 0; i <= 150; i++) { const a = i / 150 * TAU * 4.5, r = .17 + .52 * i / 150; c.push([Math.cos(a) * r, .10, Math.sin(a) * r]); } b.tube(c, .012, 5, zone(Z.METAL, 7), { tu: 1 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; put('ball', [Math.cos(a) * .90, -.075, Math.sin(a) * .90], X, UP, ZZ, .035, { house: 3 }); } O.balance = B.done(true); }
   return O;
 }

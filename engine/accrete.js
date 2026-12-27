@@ -3,15 +3,17 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.15.0';
-import { Builder, Z, zone } from './build.js?v=2.15.0';
-import { outline } from './host.js?v=2.15.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.15.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.15.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.15.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.16.0';
+import { Builder, Z, zone } from './build.js?v=2.16.0';
+import { outline } from './host.js?v=2.16.0';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.16.0';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.16.0';
+import { somebody, feet } from './people.js?v=2.16.0';
+import { settle } from './settle.js?v=2.16.0';
+import { route, fixed, coilSkin } from './coils.js?v=2.16.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
-export const FIG = .205, RISE = .052, RUN = .072;
+export const FIG = .205, RISE = .052, RUN = .072, TREAD = .011;      // TREAD: how far the plate of a step stands above its line
 export const GEAR_TEETH = { gear12: 12, gear20: 20, gear32: 32 };
 
 /* a vector given in a figure's own axes M, in the space of the object */
@@ -22,22 +24,25 @@ export function poser(parts, actors) {
   const PACE = 1.5, TURN = 1.4, byName = Object.fromEntries(parts.map(p => [p.name, p.data])), moving = [...new Set(actors.map(a => a.part))];
   const there = (u, L) => { const C = 2 * (L + TURN); u = ((u % C) + C) % C; return u < L ? [u, 0, 1] : u < L + TURN ? [L, (u - L) / TURN, 1] : u < 2 * L + TURN ? [2 * L + TURN - u, 1, -1] : [0, 1 + (u - 2 * L - TURN) / TURN, -1]; };
   const ease = x => x * x * (3 - 2 * x);
+  /* a point of somebody's way; before the first and after the last it goes on level */
+  const point = (a, j) => { const n = a.path.length - 1, q = a.path; if (j < 0) return [2 * q[0][0] - q[1][0], q[0][1], 2 * q[0][2] - q[1][2]]; if (j > n) return [2 * q[n][0] - q[n - 1][0], q[n][1], 2 * q[n][2] - q[n - 1][2]]; return q[j]; };
   return (t, share) => {
     for (const a of actors) {
-      const D = byName[a.part], o = a.i * 20, go = a.rank < share; let p = null, f = a.f, ph = 0, mode = 0, up = UP;
+      const D = byName[a.part], o = a.i * 20, go = a.rank < share; let p = null, f = a.f, ph = 0, mode = 0, up = UP, toes = null; const human = !a.gait;
       if (a.path) {
         const L = a.path.length - 1, still = !go; mode = a.gait || 1;
         if (a.loop) {
           /* round and round: out at the end is in at the beginning. One more point before, two after, so that nobody jerks at the seam */
-          const N = a.loop, v = go ? t * PACE : 0, s = (((a.dir > 0 ? a.at + v : a.at - v) % N) + N) % N, i = 1 + Math.min(N - 1, Math.floor(s)), k = s + 1 - i, A = a.path[i], Bq = a.path[i + 1]; p = lerp3(A, Bq, k); p[1] = mix(A[1], Bq[1], ease(clamp((k - .08) / .42, 0, 1)));
-          const d = [0, 1, 2].map(j => mix(Bq[j] - a.path[i - 1][j], a.path[i + 2][j] - A[j], k)), y = Math.atan2(d[0], d[2]) + (a.dir > 0 ? 0 : Math.PI); f = [Math.sin(y), 0, Math.cos(y)]; ph = s * Math.PI * (a.dir > 0 ? 1 : -1);
-        } else if (still) { p = a.side ? mad(a.path[a.at], a.side[a.at], .72 * a.hw) : a.path[a.at]; ph = 1.2; if (a.ups) up = a.ups[a.at]; }
+          const N = a.loop, v = (go ? t * PACE : 0) + (human ? .5 : 0), s = (((a.dir > 0 ? a.at + v : a.at - v) % N) + N) % N, i = 1 + Math.min(N - 1, Math.floor(s)), k = s + 1 - i, A = a.path[i], Bq = a.path[i + 1]; p = lerp3(A, Bq, k); if (!human) p[1] = mix(A[1], Bq[1], ease(clamp((k - .08) / .42, 0, 1)));
+          const d = [0, 1, 2].map(j => mix(Bq[j] - a.path[i - 1][j], a.path[i + 2][j] - A[j], k)), y = Math.atan2(d[0], d[2]) + (a.dir > 0 ? 0 : Math.PI); f = [Math.sin(y), 0, Math.cos(y)]; ph = s * Math.PI * (a.dir > 0 ? 1 : -1); if (human) toes = feet(j => a.path[Math.max(0, Math.min(N + 2, j + 1))], s, 0, p, up, f, a.s, Math.round((a.dir > 0 ? a.at + v : a.at - v) - s) & 1);
+        } else if (still) { p = a.side ? mad(a.path[a.at], a.side[a.at], .72 * a.hw) : a.path[a.at]; ph = 1.2; if (human) ph = mode = 0; if (a.ups) up = a.ups[a.at]; }
         else {
-          const u0 = a.dir > 0 ? a.at : 2 * L + TURN - a.at, [s, h] = there(u0 + t * PACE * (a.pace || 1), L), i = Math.min(L - 1, Math.floor(s)), k = s - i, A = a.path[i], Bq = a.path[i + 1];
-          p = lerp3(A, Bq, k); const e = Bq[1] > A[1] ? ease(clamp((k - .08) / .42, 0, 1)) : ease(clamp((k - .5) / .42, 0, 1)); if (a.side) p[1] = mix(A[1], Bq[1], e); if (a.ups) up = norm(lerp3(a.ups[i], a.ups[i + 1], k));
+          const u0 = a.dir > 0 ? a.at : 2 * L + TURN - a.at, [s, h] = there(u0 + t * PACE * (a.pace || 1) + (human ? .5 : 0), L), i = Math.min(L - 1, Math.floor(s)), k = s - i, A = a.path[i], Bq = a.path[i + 1];
+          p = lerp3(A, Bq, k); const e = Bq[1] > A[1] ? ease(clamp((k - .08) / .42, 0, 1)) : ease(clamp((k - .5) / .42, 0, 1)); if (a.side && !human) p[1] = mix(A[1], Bq[1], e); if (a.ups) up = norm(lerp3(a.ups[i], a.ups[i + 1], k));
           /* direction of travel, looked up a little ahead and behind so corners are rounded */
           const q0 = a.path[Math.max(0, i - 1)], q1 = a.path[Math.min(L, i + 2)]; let yaw = Math.atan2(q1[0] - q0[0], q1[2] - q0[2]); const turn = h <= 1 ? ease(h) : 1 + ease(h - 1); yaw += turn * Math.PI; f = a.ups ? rotAbout(tangent(up, sub(q1, q0)), up, turn * Math.PI) : [Math.sin(yaw), 0, Math.cos(yaw)];
           if (a.side) { const across = Math.cos(turn * Math.PI); p = mad(p, norm(lerp3(a.side[i], a.side[i + 1], k)), (-.2 - .32 * across) * a.hw); }
+          if (human) { const w = a.side ? (-.2 - .32 * Math.cos(turn * Math.PI)) * a.hw : 0; toes = feet(j => a.side ? mad(point(a, j), a.side[Math.max(0, Math.min(L, j))], w) : point(a, j), s, h === 1 || h === 0 ? 0 : h % 1, p, up, f, a.s); }
           ph = s * Math.PI + (h > 0 && h < 1 ? h * TURN * Math.PI : h > 1 ? (h - 1) * TURN * Math.PI : 0); if (h > 1 || h === 1) ph = -ph; ph *= a.stride || 1;
         }
       } else if (a.ladder) {
@@ -45,6 +50,7 @@ export function poser(parts, actors) {
       } else if (a.wave) { mode = 3; ph = go ? t * 5 + a.rank * 40 : 0; }
       else if (a.gait) { mode = a.gait; const k = (t * .23 + a.rank) % 1; ph = !go ? 0 : a.gait === 9 ? (k < .16 ? k / .16 * Math.PI : 0) : a.gait === 8 ? t * 1.4 : 0; }
       else if (a.idle && go) { const y = Math.atan2(f[0], f[2]) + Math.sin(t * .5 + a.rank * 50) * .6 - Math.sin(a.rank * 50) * .6; f = [Math.sin(y), 0, Math.cos(y)]; }
+      if (toes) p = mad(p, up, toes[2] * a.s); D[o + 16] = toes ? toes[0] : 0; D[o + 17] = toes ? toes[1] : 0;
       let X = cross(up, f); const s = a.s; if (a.M) { X = to(a.M, X); f = to(a.M, f); if (p) p = to(a.M, p); } if (a.ups) { D[o + 1] = up[0] * s; D[o + 5] = up[1] * s; D[o + 9] = up[2] * s; }
       D[o] = X[0] * s; D[o + 4] = X[1] * s; D[o + 8] = X[2] * s; D[o + 2] = f[0] * s; D[o + 6] = f[1] * s; D[o + 10] = f[2] * s;
       if (p) { D[o + 3] = p[0]; D[o + 7] = p[1]; D[o + 11] = p[2]; } D[o + 18] = ph; D[o + 19] = mode;
@@ -56,9 +62,9 @@ export function poser(parts, actors) {
 export function grow(host, S) {
   const R = rng(S.seed), hf = host.field, G = hf.copy(), floor = host.floor;
   const inst = new Map(), B = new Builder(), rings = [];
-  let kz = 1; const kk = () => (kz = kz % 60000 + 1);
+  let kz = 1, last = null; const kk = () => (kz = kz % 60000 + 1);
   const put = (part, p, X, Y, W, s, o) => {
-    o = o || {}; if (typeof s === 'number') s = [s, s, s];
+    o = o || {}; if (typeof s === 'number') s = [s, s, s]; if (last = somebody(part, p, o.walks)) { part = last.name; s = s.map(v => v * last.k); }
     let a = inst.get(part); if (!a) inst.set(part, a = []);
     const m = (s[0] + s[1] + s[2]) / 3, tile = o.tile || (m < .10 ? .5 : m < .34 ? 1 : 2);
     a.push(X[0] * s[0], Y[0] * s[1], W[0] * s[2], p[0], X[1] * s[0], Y[1] * s[1], W[1] * s[2], p[1], X[2] * s[0], Y[2] * s[1], W[2] * s[2], p[2],
@@ -69,7 +75,7 @@ export function grow(host, S) {
 
   /* figures that can move: each remembers its instance and its route. pose(t) moves them */
   const actors = [];
-  const actor = (part, o) => actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), ...o });
+  const actor = (part, o) => { const w = last; if (w) { part = w.name; o = { ...o, s: o.s * w.k }; } actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), ...o }); };
 
   /* a way of standing: three axes, the second one is "up" for whoever lives there */
   const E = S.escher || 0, SIDES = S.base === 'auto' || S.base == null ? host.sides || 0 : +S.base;
@@ -408,7 +414,7 @@ export function grow(host, S) {
   }
 
   /* ── figures, for scale ── */
-  let folk = riders; const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06), w = to(M, p); put(part, w, to(M, cross(UP, f)), to(M, UP), to(M, f), s); folk++; if (!route || !route.path) { const c = room('folk', w, .06, 1); if (c) c(); } if (route) actor(part, { ...route, f, s, M }); };
+  let folk = riders; const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06), w = to(M, p); put(part, w, to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: route && route.path }); folk++; if (!route || !route.path) { const c = room('folk', w, .06, 1); if (c) c(); } if (route) actor(part, { ...route, f, s, M }); };
   /* a stroll: feel forward over ground that is level, open and nobody else's */
   const stroll = (p, a) => {
     const P = [p]; for (let k = 0; k < 34; k++) {
@@ -426,7 +432,7 @@ export function grow(host, S) {
   for (const w of walks) {
     /* the longest stretch with headroom: machinery, floor or the form itself may close the rest, above all underneath */
     const open = w.line.map(q => { const a = to(w.M, [q[0], q[1] + .11, q[2]]), b = to(w.M, [q[0], q[1] + .19, q[2]]); return Math.min(a[1], b[1]) > floor + .03 && G.sd(a) > .045 && G.sd(b) > .035; }); let from = 0, n = 0, to1 = 0; if (!w.M) to1 = w.line.length; else open.forEach((ok, i) => { n = ok ? n + 1 : 0; if (n > to1 - from) { to1 = i + 1; from = i + 1 - n; } });
-    if (to1 - from < 8) continue; const path = w.line.slice(from, to1), side = w.out.slice(from, to1), T = w.T.slice(from, to1), sure = w.M ? 3 : 1;
+    if (to1 - from < 8) continue; const path = w.line.slice(from, to1).map(p => [p[0], p[1] + TREAD, p[2]]), side = w.out.slice(from, to1), T = w.T.slice(from, to1), sure = w.M ? 3 : 1;
     for (let i = 2; i < path.length - 1; i++) if (R() < .115 * S.people * sure || w.M && i % 12 === 3 && S.people > .3) { const edge = mad(path[i], side[i], .72 * w.hw), up = R.ok(.65) ? 1 : -1, q = R(); q < .72 ? who('stand', edge, mul(T[i], up), { path, side, hw: w.hw, at: i, dir: up }, w.M) : q < .86 ? who('stand', edge, side[i], { idle: 1 }, w.M) : who('point', edge, side[i], { wave: 1 }, w.M); i += 2; }
   }
   /* people for whom the wall is the floor. They keep their feet on the surface, whichever way it faces */
@@ -444,18 +450,18 @@ export function grow(host, S) {
   const nw = Math.round(30 * E * S.people);
   for (let i = 0, k = 0; i < 900 && k < nw; i++) {
     const q = spot(0); if (!q || q.n[1] > .85 || q.p[1] < floor + .2 || inLane(q.p, .03) || G.sd(mad(q.p, q.n, .12)) < .07 || bare(q.p, 0) < .5 && R.ok(.55) || !room('folk', q.p, .07, 1) || !room('path', q.p, .06, 1) || !room('sml', q.p, .03, 1)) continue;
-    const way = k % 4 < 3 ? climb(q.p, q.n) : null, M = standing(q.n, rotAbout(perp(q.n), q.n, R() * TAU)), s = FIG * R.f(.9, 1.04), part = way ? 'stand' : R.pick(['stand', 'point', 'sit']);
-    put(part, q.p, M[0], M[1], M[2], s); folk++; k++; if (way) actor(part, { ...way, f: M[2], s }); else { room('folk', q.p, .06, 0)(); if (part !== 'sit') actor(part, { M, f: [0, 0, 1], s, [part === 'point' ? 'wave' : 'idle']: 1 }); }
+    const way = k % 4 < 3 ? climb(q.p, q.n) : null, M = standing(q.n, rotAbout(perp(q.n), q.n, R() * TAU)), s = FIG * R.f(.9, 1.04), part = way ? 'stand' : R.pick(['stand', 'point', 'rest']);
+    put(part, q.p, M[0], M[1], M[2], s, { walks: way }); folk++; k++; if (way) actor(part, { ...way, f: M[2], s }); else { room('folk', q.p, .06, 0)(); if (part !== 'rest') actor(part, { M, f: [0, 0, 1], s, [part === 'point' ? 'wave' : 'idle']: 1 }); }
   }
   if (two && !host.calm && arches[1]) {      // along the top of the outer hoop
     const A = arches[1], P = [], N = []; let acc = 0; for (let i = 1; i < A.P.length; i++) { const L = dist(A.P[i], A.P[i - 1]); acc += L; while (acc >= RUN) { acc -= RUN; const k = 1 - acc / L, n = norm(lerp3(A.out[i - 1], A.out[i], k)); P.push(mad(lerp3(A.P[i - 1], A.P[i], k), n, A.h * 1.12)); N.push(n); } }
-    let from = 0; for (let i = 0; i <= P.length; i++) if (i === P.length || G.sd(mad(P[i], N[i], .13)) < .06 || !room('folk', P[i], .06, 1) || !room('path', P[i], .05, 1)) { if (i - from >= 8) for (let k = 0; k < Math.ceil((i - from) / 14 * E * S.people); k++) { const path = P.slice(from, i); if (!k) path.forEach(q => room('path', q, .05, 0)()); const ups = N.slice(from, i), at = Math.min(path.length - 2, 1 + k * 11), M = standing(ups[at]), s = FIG * R.f(.92, 1.04); put('stand', path[at], M[0], M[1], M[2], s); folk++; actor('stand', { path, ups, at, dir: 1, f: M[2], s }); } from = i + 1; }
+    let from = 0; for (let i = 0; i <= P.length; i++) if (i === P.length || G.sd(mad(P[i], N[i], .13)) < .06 || !room('folk', P[i], .06, 1) || !room('path', P[i], .05, 1)) { if (i - from >= 8) for (let k = 0; k < Math.ceil((i - from) / 14 * E * S.people); k++) { const path = P.slice(from, i); if (!k) path.forEach(q => room('path', q, .05, 0)()); const ups = N.slice(from, i), at = Math.min(path.length - 2, 1 + k * 11), M = standing(ups[at]), s = FIG * R.f(.92, 1.04); put('stand', path[at], M[0], M[1], M[2], s, { walks: true }); folk++; actor('stand', { path, ups, at, dir: 1, f: M[2], s }); } from = i + 1; }
   }
   for (let i = 0, k = 0; i < 600 && k < np; i++) {
     const onG = R.ok(.45); let q;
     if (!onG && tops.length && R.ok(.5)) { const t = R.pick(tops); q = { p: t[0], n: UP }; const m = G.march(add(q.p, [0, .12, 0]), [0, -1, 0], .3); if (m == null) continue; q.p = add(q.p, [0, .12 - m, 0]); } else q = spot(onG ? 1 : 0);
     if (!q || q.n[1] < .93 || inLane(q.p, 0) || G.sd(mad(q.p, UP, .12)) < .055 || !room('folk', q.p, .06, 1) || !room('path', q.p, .06, 1)) continue; const claim = room('folk', q.p, .06, 1);
-    const a = Math.atan2(q.p[0], q.p[2]) + R.f(-1.2, 1.2), f = [Math.sin(a), 0, Math.cos(a)]; const part = R.pick(['stand', 'walk', 'walk', 'point', 'sit']), P = part === 'walk' ? stroll(q.p, a) : null; claim(); P ? who('stand', q.p, f, { path: P, at: 0, dir: 1 }) : who(part, q.p, f, part === 'point' ? { wave: 1 } : part === 'stand' ? { idle: 1 } : null); k++;
+    const a = Math.atan2(q.p[0], q.p[2]) + R.f(-1.2, 1.2), f = [Math.sin(a), 0, Math.cos(a)]; const part = R.pick(['stand', 'walk', 'walk', 'point', 'rest']), P = part === 'walk' ? stroll(q.p, a) : null; claim(); P ? who('stand', q.p, f, { path: P, at: 0, dir: 1 }) : who(part, q.p, f, part === 'point' ? { wave: 1 } : part === 'stand' ? { idle: 1 } : null); k++;
   }
 
   /* eyes that grew where nobody asked for one: on stalks, or peering out of a port */
@@ -478,6 +484,7 @@ export function grow(host, S) {
     const id = R.pick(walks2 ? WALKERS : CLIMBERS); if (walks2) { const a = R() * TAU, P = stroll(q.p, a), M = standing(UP, [Math.sin(a), 0, Math.cos(a)]); if (P) beast(id, q.p, M, { path: P, at: 0, dir: 1 }); else if (i > 300) { room('folk', q.p, .07, 0)(); beast(id, q.p, M); } else continue; } else { const way = climb(q.p, q.n); if (!way) continue; const M = standing(q.n); beast(id, q.p, M, way); } k++;
   }
 
+  const baked = B.done(); folk -= settle(host, baked, inst, actors); for (let i = actors.length; i--;) if (actors[i].s < 1e-3) actors.splice(i, 1);
   const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })), pose = poser(parts, actors);
-  return { beasts, eyeWide, field: G, odd: actors.filter(a => a.M || a.ups).length, coils: coils.length ? coilSkin(coils) : null, nCoils: coils.length - (host.whorls || []).length, pose, actors: actors.length, cast: actors, parts, baked: B.done(), rings, folk, count: parts.reduce((s, p) => s + p.n, 0) };
+  return { beasts, eyeWide, field: G, odd: actors.filter(a => a.M || a.ups).length, coils: coils.length ? coilSkin(coils) : null, nCoils: coils.length - (host.whorls || []).length, pose, actors: actors.length, cast: actors, parts, baked, rings, folk, count: parts.reduce((s, p) => s + p.n, 0) };
 }

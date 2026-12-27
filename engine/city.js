@@ -4,26 +4,27 @@
    with other colors, turns and sizes. The grid repeats, so there is no end to it,
    and the drawing can curl it: along the way, until the far end of the city hangs
    overhead, or across it, into a tunnel. Positions here are on flat ground, y = 0. */
-import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.15.0';
-import { Builder, Z, zone } from './build.js?v=2.15.0';
-import { libraryHost } from './host.js?v=2.15.0';
-import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.15.0';
-import { grow, poser, to, FIG, RISE, RUN } from './accrete.js?v=2.15.0';
+import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.16.0';
+import { Builder, Z, zone } from './build.js?v=2.16.0';
+import { libraryHost } from './host.js?v=2.16.0';
+import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.16.0';
+import { somebody } from './people.js?v=2.16.0';
+import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.16.0';
 
-import { Hall, hallParts, HIGH } from './hall.js?v=2.15.0';
-import { Deep, deepParts } from './deep.js?v=2.15.0';
-import { Sea } from './sea.js?v=2.15.0';
-import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.15.0';
-import { Stairs } from './stairs.js?v=2.15.0';
-import { Alice } from './alice.js?v=2.15.0';
-import { Rooms } from './rooms.js?v=2.15.0';
-import { Library } from './library.js?v=2.15.0';
-import { Works } from './works.js?v=2.15.0';
-import { Paper } from './paper.js?v=2.15.0';
-import { Nave } from './nave.js?v=2.15.0';
-import { faceParts } from './faces.js?v=2.15.0';
-import { moments } from './render.js?v=2.15.0';
-import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.15.0';
+import { Hall, hallParts, HIGH } from './hall.js?v=2.16.0';
+import { Deep, deepParts } from './deep.js?v=2.16.0';
+import { Sea } from './sea.js?v=2.16.0';
+import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.16.0';
+import { Stairs } from './stairs.js?v=2.16.0';
+import { Alice } from './alice.js?v=2.16.0';
+import { Rooms } from './rooms.js?v=2.16.0';
+import { Library } from './library.js?v=2.16.0';
+import { Works } from './works.js?v=2.16.0';
+import { Paper } from './paper.js?v=2.16.0';
+import { Nave } from './nave.js?v=2.16.0';
+import { faceParts } from './faces.js?v=2.16.0';
+import { moments } from './render.js?v=2.16.0';
+import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.16.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0], BASE = 1.8;            // an object's lowest point is y = -1.8
 export const PITCH = 5.4, BRIDGE = [1.75, 3.25];                // bridges keep to this band of heights
@@ -32,13 +33,13 @@ const LOT = { density: .36, depth: .4, size: 1.12, bare: 1.05, gears: .8, pipes:
 const CAST = [['skull', 3, 1, {}], ['spire', 11, 2.4, { stairs: 2, density: .26 }], ['hand', 5, 1, {}], ['terraces', 12, 2.4, { stairs: 2, density: .28 }], ['eye', 7, 1, {}], ['domed', 13, 2.2, { density: .24 }], ['tower', 9, 1.6, {}], ['triangle', 4, 1, {}], ['head', 6, 1, {}], ['gateway', 2, 1.2, {}], ['tesseract', 8, .9, { density: .3 }], ['knot', 10, .9, {}], ['scroll', 14, .7, { ribs: 0 }], ['orb', 15, .6, {}]];
 
 /* a list of placed parts in the shape the drawing code expects */
-function kit(seed) {
-  const R = rng(seed), inst = new Map(), actors = [], B = new Builder(); let k = 1;
-  const put = (part, p, X, Y, W, s, o) => { o = o || {}; if (typeof s === 'number') s = [s, s, s]; let a = inst.get(part); if (!a) inst.set(part, a = []); const m = (s[0] + s[1] + s[2]) / 3; a.push(X[0] * s[0], Y[0] * s[1], W[0] * s[2], p[0], X[1] * s[0], Y[1] * s[1], W[1] * s[2], p[1], X[2] * s[0], Y[2] * s[1], W[2] * s[2], p[2], o.seed == null ? Math.floor(R() * 60000) : o.seed, o.house || 0, o.tile || (m < .1 ? .5 : 1), o.group || 0, o.spin || SPINS[part] || 0, 0, o.phase || 0, o.gait || 0); };
+export function kit(seed) {
+  const R = rng(seed), inst = new Map(), actors = [], B = new Builder(); let k = 1, last = null;
+  const put = (part, p, X, Y, W, s, o) => { o = o || {}; if (typeof s === 'number') s = [s, s, s]; if (last = o.self ? null : somebody(part, p, o.walks)) { part = last.name; s = s.map(v => v * last.k); } let a = inst.get(part); if (!a) inst.set(part, a = []); const m = (s[0] + s[1] + s[2]) / 3; a.push(X[0] * s[0], Y[0] * s[1], W[0] * s[2], p[0], X[1] * s[0], Y[1] * s[1], W[1] * s[2], p[1], X[2] * s[0], Y[2] * s[1], W[2] * s[2], p[2], o.seed == null ? Math.floor(R() * 60000) : o.seed, o.house || 0, o.tile || (m < .1 ? .5 : 1), o.group || 0, o.spin || SPINS[part] || 0, 0, o.phase || 0, o.gait || 0); };
   const pet = (part, p, f, route, M, k = 1, up = UP) => { const c = CRITTERS[part], s = c.size * k * R.f(.88, 1.12); put(part, to(M, p), to(M, cross(up, f)), to(M, up), to(M, f), s, { tile: 1 }); actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), gait: c.gait, pace: c.pace, stride: c.stride, ...route, f, s, M }); };
-  const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s); if (route) actors.push({ part, i: inst.get(part).length / 20 - 1, rank: R(), ...route, f, s, M }); };
+  const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: route && route.path }); if (route) actors.push({ part: last.name, i: inst.get(last.name).length / 20 - 1, rank: R(), ...route, f, s: s * last.k, M }); };
   /* somebody who goes round and round */
-  const round = (part, l, at, dir, M) => { const s = FIG * R.f(.92, 1.06), i = 1 + Math.floor(at), p = l.path[i], b = l.path[i + 1], f = norm([(b[0] - p[0]) * dir, 0, (b[2] - p[2]) * dir]); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s); actors.push({ part, i: inst.get(part).length / 20 - 1, rank: 0, path: l.path, loop: l.n, at, dir, f, s, M }); };
+  const round = (part, l, at, dir, M) => { const s = FIG * R.f(.92, 1.06), i = 1 + Math.floor(at), p = l.path[i], b = l.path[i + 1], f = norm([(b[0] - p[0]) * dir, 0, (b[2] - p[2]) * dir]); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: true }); actors.push({ part: last.name, i: inst.get(last.name).length / 20 - 1, rank: 0, path: l.path, loop: l.n, at, dir, f, s: s * last.k, M }); };
   return { R, put, who, pet, round, B, zk: () => k++, done(keep) { const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })); return { parts, pose: poser(parts, actors), actors: actors.length, cast: actors, baked: B.done(), rings: [], keep }; } };
 }
 /* stairs with steps on both faces, along any line that is not too steep, with people on each */
@@ -53,7 +54,7 @@ function doubleStairs(q, P, hw, crowd) {
   });
   for (const s of [1, -1]) for (const v of [1, -1]) B.tube(sm.map((p, i) => add(add(p, mul(out[i], s * hw * .97)), [0, v > 0 ? .127 : -TH - .127, 0])), .0085, 6, zone(Z.METAL, zk()), { tu: 1 });
   const turn = v => [v[0], -v[1], -v[2]], O = [[1, 0, 0], [0, -1, 0], [0, 0, -1]], n = line.length;
-  for (const under of [false, true]) { const path = under ? line.map(v => turn([v[0], v[1] - TH, v[2]])) : line, side = under ? out.map(turn) : out, t = under ? T.map(turn) : T; for (let i = 2; i < n - 2; i++) if (R() < crowd) { const up = R.ok(.5) ? 1 : -1; who('stand', path[i], mul(t[i], up), { path, side, hw, at: i, dir: up }, under ? O : null); i += 3; } }
+  for (const under of [false, true]) { const path = (under ? line.map(v => turn([v[0], v[1] - TH, v[2]])) : line).map(v => [v[0], v[1] + TREAD, v[2]]), side = under ? out.map(turn) : out, t = under ? T.map(turn) : T; for (let i = 2; i < n - 2; i++) if (R() < crowd) { const up = R.ok(.5) ? 1 : -1; who('stand', path[i], mul(t[i], up), { path, side, hw, at: i, dir: up }, under ? O : null); i += 3; } }
 }
 /* the ground of one cell: paving round the house, a kerb, and half of the road on every side */
 function street(seed, furnished) {
@@ -67,11 +68,12 @@ function street(seed, furnished) {
   for (const [x, zz] of [[w, w], [-w, w], [w, -w], [-w, -w]]) { const s = R.f(.42, .55); put('column', [x, g, zz], [1, 0, 0], UP, [0, 0, 1], [.030, s / 3.96, .030], { tile: 1 }); put('ball', [x, g + s + .055, zz], [1, 0, 0], UP, [0, 0, 1], .06, { house: 3 }); put('finial', [x, g + s + .11, zz], [1, 0, 0], UP, [0, 0, 1], .02); }
   for (let i = 0; i < 10; i++) { const a = R.f(-1.7, 1.7), s = R.ok(.5) ? w : -w, p = R.ok(.5) ? [a, g, s] : [s, g, a], t = R.f(0, TAU), f = [Math.sin(t), 0, Math.cos(t)]; put(R.pick(['turret', 'block', 'gauge', 'dome', 'piston', 'finial', 'drum', 'horn', ...ODDITIES]), p, cross(UP, f), UP, f, R.f(.035, .065)); }
   /* people: up and down the pavements, and some in the road */
-  const walk = (a, b, count) => { const L = Math.hypot(b[0] - a[0], b[2] - a[2]), m = Math.round(L / RUN), path = Array.from({ length: m + 1 }, (_, i) => { const t = i / m; return [mix(a[0], b[0], t), a[1], mix(a[2], b[2], t)]; }); for (let i = 0; i < count; i++) { const k = Math.min(m - 1, Math.floor((i + R()) / count * m)), d = R.ok(.5) ? 1 : -1; who('stand', path[k], mul(norm([b[0] - a[0], 0, b[2] - a[2]]), d), { path, at: k, dir: d }); } };
+  const walk = (a, b, count) => { const L = Math.hypot(b[0] - a[0], b[2] - a[2]), m = Math.round(L / RUN), path = Array.from({ length: m + 1 }, (_, i) => { const t = i / m; const x = mix(a[0], b[0], t), z = mix(a[2], b[2], t); return [x, Math.max(Math.abs(x), Math.abs(z)) > h - .25 ? y0 : a[1], z]; });          // down where the pavement ends
+    for (let i = 0; i < count; i++) { const k = Math.min(m - 1, Math.floor((i + R()) / count * m)), d = R.ok(.5) ? 1 : -1; who('stand', path[k], mul(norm([b[0] - a[0], 0, b[2] - a[2]]), d), { path, at: k, dir: d }); } };
   for (const s of [1, -1]) { walk([-h, g, s * (w + .10)], [h, g, s * (w + .10)], 3); walk([s * (w + .10), g, -h], [s * (w + .10), g, h], 3); walk([-h, y0, s * (h - .08)], [h, y0, s * (h - .08)], 1); walk([s * (h - .08), y0, -h], [s * (h - .08), y0, h], 1); }
   /* animals have the road */
   { const x = h - .17, m = Math.round(PITCH / RUN), L = [...WALKERS, 'beetle', 'snail'], line = (s, turn) => Array.from({ length: m + 1 }, (_, i) => { const t = mix(-h, h, i / m); return turn ? [s * x, y0, t] : [t, y0, s * x]; }); let k = seed; for (const turn of [0, 1]) for (const s of [1, -1]) { const P = line(s, turn), at = R.i(8, m - 8), d = R.ok(.5) ? 1 : -1; pet(L[k++ % L.length], P[at], turn ? [0, 0, d] : [d, 0, 0], { path: P, at, dir: d }, null, 1.5); } }
-  for (let i = 0; i < 5; i++) { const s = R.ok(.5) ? 1 : -1, t = R.f(0, TAU), f = [Math.sin(t), 0, Math.cos(t)], part = R.pick(['point', 'stand', 'sit']); who(part, [R.f(-1.6, 1.6), g, s * (w - .08)], f, part === 'point' ? { wave: 1 } : part === 'stand' ? { idle: 1 } : null); }
+  for (let i = 0; i < 5; i++) { const s = R.ok(.5) ? 1 : -1, t = R.f(0, TAU), f = [Math.sin(t), 0, Math.cos(t)], part = R.pick(['point', 'stand', 'rest']); who(part, [R.f(-1.6, 1.6), g, s * (w - .08)], f, part === 'point' ? { wave: 1 } : part === 'stand' ? { idle: 1 } : null); }
   return q.done(true);
 }
 function bridge(seed, kind) {
@@ -88,7 +90,7 @@ function plaza(seed, kind) {
   else if (kind === 'spiral') { put('vortex', [0, y0 + .3, 0], [1, 0, 0], UP, [0, 0, 1], 1.02, { tile: 2 }); four('helix', 1.22, .30); }
   else { for (const o of [0, Math.PI]) { const P = []; for (let i = 0; i <= 260; i++) { const t = i / 260, a = o + t * TAU * 1.6, r = mix(.95, .42, t); P.push([Math.sin(a) * r, y0 + .34 + t * 3.0, Math.cos(a) * r]); } doubleStairs(q, P, .13, .13); }
   put('column', [0, y0 + .3, 0], [1, 0, 0], UP, [0, 0, 1], [.14, 3.3 / 3.96, .14], { tile: 1 }); put('eyeball', [0, y0 + 4.0, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0], .42, { tile: 1 }); put('flange', [0, y0 + 3.55, 0], [1, 0, 0], UP, [0, 0, 1], .2); }
-  for (let i = 0; i < 9; i++) { const a = R() * TAU, f = [Math.sin(a), 0, Math.cos(a)], p = R.pick(['sit', 'point', 'stand']); q.who(p, [f[0] * 1.28, y0 + .3, f[2] * 1.28], f, p === 'point' ? { wave: 1 } : null); }
+  for (let i = 0; i < 9; i++) { let a = R() * TAU; const p = R.pick(['sit', 'point', 'stand']), c = kind && p !== 'sit' ? Math.round(a / (TAU / 4) - .5) * TAU / 4 + TAU / 8 : 9; if (Math.abs(a - c) < .28) a = c + .28 * (a < c ? -1 : 1); const f = [Math.sin(a), 0, Math.cos(a)]; const r = p === 'sit' ? 1.404 : 1.28; q.who(p, [f[0] * r, y0 + .3, f[2] * r], f, p === 'point' ? { wave: 1 } : null); }
   const g = q.done(); g.eyeWide = kind === 'spiral' ? [] : [1.2]; return g;
 }
 
@@ -110,7 +112,7 @@ export class City {
     const side = [street(21), street(22)].map((g, i) => R.upload(null, g, 90 + i)); await tick(); const open = R.upload(null, street(23, 'open'), 93); await tick();
     const arch = [bridge(31, 0), bridge(32, 1)].map((g, i) => R.upload(null, g, 60 + i)); await tick(); const sq = plaza(41); b.push({ id: 'plaza', share: .8, W: R.upload(null, sq, 70), field: null }); await tick(); const squares = [b.at(-1)]; for (const [i, k] of ['fractal', 'spiral'].entries()) { squares.push({ id: 'plaza', W: R.upload(null, plaza(42 + i, k), 71 + i), field: null }); await tick(); } this.squares = squares;
     const rooms = {}; for (const [k, L] of Object.entries(hallParts(kit, doubleStairs))) rooms[k] = L.map((g, i) => R.upload(null, g, 120 + i * 7 + k.length)); this.rooms = rooms; this.hall = new Hall(hash, b, 0); await tick();
-    const up = (g, i) => R.upload(null, g, i), D = doorParts(kit); this.leaf = D.leaf.map((g, i) => up(g, 160 + i)); this.frame = up(D.frame[0], 163); const me = kit(5); me.put('stand', [0, 0, 0], [1, 0, 0], UP, [0, 0, 1], FIG); me.put('drum', [0, FIG * .985, 0], [1, 0, 0], UP, [0, 0, 1], [.026, .004, .026]); me.put('drum', [0, FIG * 1.0, 0], [1, 0, 0], UP, [0, 0, 1], [.017, .028, .017]); const mine = me.done(); mine.actors = 1; mine.pose = () => { const d = mine.parts[0].data; d[18] = this.stride || 0; d[19] = 1; return ['stand']; }; this.me = up(mine, 165); this.rooms.you = [this.me]; this.sea = new Sea(R); await tick();
+    const up = (g, i) => R.upload(null, g, i), D = doorParts(kit); this.leaf = D.leaf.map((g, i) => up(g, 160 + i)); this.frame = up(D.frame[0], 163); const me = kit(5); me.put('stand', [0, 0, 0], [1, 0, 0], UP, [0, 0, 1], FIG, { self: true }); me.put('drum', [0, FIG * .985, 0], [1, 0, 0], UP, [0, 0, 1], [.026, .004, .026]); me.put('drum', [0, FIG * 1.0, 0], [1, 0, 0], UP, [0, 0, 1], [.017, .028, .017]); const mine = me.done(); mine.actors = 1; mine.pose = () => { const d = mine.parts[0].data; d[18] = this.stride || 0; d[19] = 1; return ['stand']; }; this.me = up(mine, 165); this.rooms.you = [this.me]; this.sea = new Sea(R); await tick();
     { const F = rides(kit, doubleStairs), G = {}; for (const [k, g] of Object.entries(F)) G[k] = Array.isArray(g) ? g.map((x, i) => up(x, 180 + i)) : up(g, 200 + k.length); G.rails = rails(kit, this.track).map((q, i) => ({ ...q, W: up(q.g, 230) })); this.rides = G; } await tick();
     { const F = faceParts(kit); this.masks = { post: up(F.post, 170), hung: up(F.hung, 171) }; }
     this.nests = deepParts(kit, doubleStairs).map((L, i) => L.map((g, k) => up(g, 250 + i * 5 + k))); await tick();

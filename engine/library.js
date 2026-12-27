@@ -3,11 +3,11 @@
    and curiosities; some of them have an arch in the middle. Whoever steps off the gallery sinks
    slowly, and can step onto any floor on the way.
    Rooms lie on a grid of hexagons, A from the middle to a wall; floors are H apart. */
-import { add, mul, mad, dot, cross, clamp, mix, norm, smooth } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { RUN } from './accrete.js?v=2.15.0';
-import { ODDITIES, WALKERS } from './critters.js?v=2.15.0';
-import { UP, I3, TAU, X, ZZ, seat, unseat, gather } from './place.js?v=2.15.0';
+import { add, mul, mad, dot, cross, clamp, mix, norm, smooth } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { RUN } from './accrete.js?v=2.16.0';
+import { ODDITIES, WALKERS } from './critters.js?v=2.16.0';
+import { UP, I3, TAU, X, ZZ, seat, unseat, gather } from './place.js?v=2.16.0';
 export const A = 1.35, H = 1.2, SLAB = .1, WELL = .60; const EDGE = A * 2 / Math.sqrt(3), OW = .34, OH = .62, TOP = H - SLAB, DEEP = .13, EYE = .25, Q3 = Math.sqrt(3) / 2;
 const DIR = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * TAU / 6), 0, Math.sin(k * TAU / 6)]), NEXT = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], mid = (i, j) => [2 * A * (i + j / 2), 0, 2 * A * Q3 * j];
 const cellOf = (x, z) => { const j = z / (2 * A * Q3), i = x / (2 * A) - j / 2, a = Math.round(i), b = Math.round(j), c = Math.round(-i - j), da = Math.abs(a - i), db = Math.abs(b - j), dc = Math.abs(c + i + j); return da > db && da > dc ? [-b - c, b] : db > dc ? [a, -a - c] : [a, b]; };
@@ -21,13 +21,13 @@ function gallery(kit, seed) {
   const rail = c(WELL + .03); B.tube([...sides, 0, 1].map(k => [rail(k)[0], .125, rail(k)[1]]), .010, 6, zone(Z.METAL, 41), { tu: 1 });
   sides.forEach(k => { const a = rail(k), b = rail(k + 1); put('ball', [a[0], .145, a[1]], X, UP, ZZ, .024, { house: 3 }); put('rodm', [a[0], .06, a[1]], X, UP, ZZ, [.012, .06, .012]); for (let i = 1; i < 6; i++) put('rodm', [mix(a[0], b[0], i / 6), .06, mix(a[1], b[1], i / 6)], X, UP, ZZ, [.006, .06, .006], { seed: seed + 5 });
     const l = c(WELL + .16)(k); if (k % 2 === seed % 2) { put('lantern', [l[0], -SLAB - .30, l[1]], X, UP, ZZ, .085, { house: 3 }); put('rodm', [l[0], -SLAB - .10, l[1]], X, UP, ZZ, [.005, .10, .005]); }
-    const d = DIR[k], m = mul(d, .5 * (WELL + .10 + A - .15)); put('medal', add(m, [0, .002, 0]), X, UP, ZZ, .20, { seed: seed + 9 + k % 2 }); put('medal', add(m, [0, -SLAB - .002, 0]), X, [0, -1, 0], [0, 0, -1], .22, { seed: seed + 12 }); });
+    const d = DIR[k], m = mul(d, .5 * (WELL + .10 + A - .15)); put('medal', add(m, [0, .002, 0]), X, UP, ZZ, [.20, .02, .20], { tile: 1, seed: seed + 9 + k % 2 }); put('medal', add(m, [0, -SLAB - .002, 0]), X, [0, -1, 0], [0, 0, -1], .22, { seed: seed + 12 }); });
   /* the two corners that are ours: a column where three rooms meet */
   for (const s of [1, -1]) { const p = [0, 0, s * EDGE]; put('column', p, X, UP, ZZ, [.13, TOP / 3.96, .13], { tile: 1 }); put('ball', add(p, [0, TOP - .04, 0]), X, UP, ZZ, .15, { house: 3 }); }
   /* those who live here: some walk round, some read on the edge, some just look down */
   const r = (WELL + A) / 2 - .07, n = Math.round(TAU * r / RUN), at = i => { const a = -i / n * TAU; return [r * Math.cos(a), 0, r * Math.sin(a)]; }, path = { n, path: [at(-1), ...Array.from({ length: n + 2 }, (_, i) => at(i))] };
   for (let i = 0, m = 2 + seed % 2; i < m; i++) round('stand', path, (i + .4 * R()) / m * n, seed % 2 ? 1 : -1);
-  { const k = Math.floor(R() * 6), d = DIR[k]; who('sit', mad([0, .004, 0], d, WELL + .10), mul(d, -1)); const e = DIR[(k + 3) % 6]; who('point', mad([0, 0, 0], e, WELL + .12), mul(e, -1), { wave: 1 }); }
+  { const k = Math.floor(R() * 6), d = DIR[k]; who('rest', mad([0, 0, 0], d, WELL + .11), mul(d, -1)); const e = DIR[(k + 3) % 6]; who('point', mad([0, 0, 0], e, WELL + .12), mul(e, -1), { wave: 1 }); }
   { const a = (Math.floor(R() * 6) + .5) * TAU / 6, p = [Math.cos(a) * 1.17, 0, Math.sin(a) * 1.17], f = norm(mul(p, -1)); put(R.pick(ODDITIES), p, cross(UP, f), UP, f, .22); const b = a + TAU / 6 * 2, s = [Math.cos(b) * 1.15, 0, Math.sin(b) * 1.15], g = norm(mul(s, -1)); put('cube', add(s, [0, .13, 0]), cross(UP, g), UP, g, [.15, .010, .10], { tile: 1 }); put('column', s, cross(UP, g), UP, g, [.05, .12 / 3.96, .05], { tile: 1 }); put(R.pick(['skull', 'gauge', 'clock', 'teapot', 'hourglass']), add(s, [0, .14, 0]), cross(UP, g), UP, g, .055); if (R.ok(.6)) { const w = [Math.cos(b + .22) * .98, 0, Math.sin(b + .22) * .98]; pet(R.pick(WALKERS), w, cross(UP, norm(w)), null, null, .8); } }
   return q.done(true);
 }

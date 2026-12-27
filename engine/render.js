@@ -5,10 +5,10 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.15.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.15.0';
-import { rgb } from './palette.js?v=2.15.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.15.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.16.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.16.0';
+import { rgb } from './palette.js?v=2.16.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.16.0';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -79,7 +79,20 @@ vec3 ring(vec3 p){ float u=around(p.xz-uRing.xy), y=p.y-uRing2.x*u; p.y=y-uRing2
  flat out vec3 vC[6]; flat out ivec4 vK; flat out vec3 vS;
 /* figures bend here: hips, knees, shoulders and elbows, from where a point sits on the body */
 void swing(inout vec3 p,inout vec3 n,float y0,float z0,float a){ float c=cos(a), s=sin(a); vec2 q=vec2(p.y-y0,p.z-z0); p.yz=vec2(y0+q.x*c+q.y*s,z0+q.y*c-q.x*s); n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s); }
+/* where a foot is asked to be, and the angles of thigh and shin that bring it there: the knee always bends forward */
+vec2 goal(float v){ return vec2(floor(v/4096.),mod(v,4096.))/1024.-2.; }
+vec2 bent(vec2 t){
+  vec2 d=vec2(t.x+.03-.50,t.y); float D=clamp(length(d),.10,.468), a0=atan(d.y,-d.x), a=a0+acos(clamp((.0531+D*D-.0578)/(.461*D),-1.,1.));
+  vec2 e=D*vec2(-cos(a0),sin(a0))-.2305*vec2(-cos(a),sin(a)); return vec2(a-.065,atan(e.y,-e.x)+.062); }
 void limbs(inout vec3 p,inout vec3 n,float ph,int mode){
+  if(mode==1&&i4.x>0.){
+    /* somebody who knows the ground: feet first, the rest of the leg follows. The arm swings against the leg on its side */
+    vec2 gl=goal(i4.x), gr=goal(i4.y); bool cloth=int(aZ)==40; float ax=abs(p.x), hi=smoothstep(.62,.78,p.y), leg=1.-smoothstep(.42,.54,p.y), arm=cloth?0.:smoothstep(mix(.120,.085,hi),mix(.138,.120,hi),ax)*step(.42,p.y)*(1.-smoothstep(.80,.86,p.y));
+    if(arm>0.){ swing(p,n,.64,0.,.45*arm*(1.-smoothstep(.59,.68,p.y))); swing(p,n,.80,0.,-1.25*clamp(p.x>0.?gl.y:gr.y,-.42,.42)*arm); }
+    else if(cloth){ vec2 l=bent(gl), r=bent(gr); swing(p,n,.50,0.,mix(r.x,l.x,smoothstep(-.09,.09,p.x))*leg*.92); }
+    else if(leg>0.){ vec2 b=bent(p.x>0.?gl:gr); float y=p.y; swing(p,n,.03,0.,-b.y*(1.-smoothstep(.045,.085,y))); swing(p,n,.27,.015,(b.y-b.x)*(1.-smoothstep(.22,.32,y))); swing(p,n,.50,0.,b.x*leg); }
+    return;
+  }
   float sd=p.x<0.?-1.:1., ax=abs(p.x), S=sin(ph)*sd, C=cos(ph)*sd;
   if(mode==1){
     float leg=1.-smoothstep(.42,.54,p.y), arm=smoothstep(mix(.120,.085,smoothstep(.62,.78,p.y)),mix(.138,.120,smoothstep(.62,.78,p.y)),ax)*step(.42,p.y)*(1.-smoothstep(.80,.86,p.y)); if(arm>0.) leg=0.;
@@ -110,9 +123,9 @@ void limbs(inout vec3 p,inout vec3 n,float ph,int mode){
   }
 }
 void main(){
-  vec3 p=aP, n=aN; float a=i4.x*uT+i4.y, c=cos(a), s=sin(a);
+  vec3 p=aP, n=aN; float a=i4.w==1.?0.:i4.x*uT+i4.y, c=cos(a), s=sin(a);
   if(i4.w>.5) limbs(p,n,i4.w>9.5&&i4.w<13.?uT*1.9+float(uTint%997u)*1.7+i3.x:i4.z,int(i4.w+.5));
-  if(i4.x!=0.||i4.y!=0.){ p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x); }
+  if(i4.w!=1.&&(i4.x!=0.||i4.y!=0.)){ p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x); }
   vec3 c0=vec3(i0.x,i1.x,i2.x), c1=vec3(i0.y,i1.y,i2.y), c2=vec3(i0.z,i1.z,i2.z), t=vec3(i0.w,i1.w,i2.w);
   if(i4.w>13.5) t+=normalize(c1)*.075*sin(uT*1.7+i4.z);                       // up and down on a carousel's pole
   mat4 G=uG[int(i3.w)];
@@ -471,7 +484,8 @@ export function createRenderer(gl, lean) {
   }
   const lib = {}; let tris = 0, solo = null, drawn = 0, tally = null, sink = null;
   const one = (seed, fam, group) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, seed, fam, 1, group, 0, 0, 0, 0]);
-  function setParts(P) { for (const k in P) { lib[k] = buffers(P[k]); lib[k].r = P[k].v.reduce((m, v, i) => i % 9 < 3 ? Math.max(m, Math.abs(v)) : m, 0); lib[k].less = plainer(P[k], lib[k].r); } }
+  const make = (k, m) => { const q = lib[k] = buffers(m); q.r = m.v.reduce((m, v, i) => i % 9 < 3 ? Math.max(m, Math.abs(v)) : m, 0); q.less = plainer(m, q.r); };
+  let later = null; function setParts(P) { if (Object.getOwnPropertyNames(P).length > Object.keys(P).length) later = P; for (const k in P) make(k, P[k]); }          // people wait until somebody needs them
   /* a grown object on the card. far: a plainer form for when it is a long way off */
   const hostFar = lean ? 7 : 13, bakedFar = lean ? 7 : 24;
   function upload(host, g, seed, far) {
@@ -482,6 +496,7 @@ export function createRenderer(gl, lean) {
     g.rings.forEach((r, i) => mine(r.mesh, one((seed + i * 97) % 50000, 2, i + 1), 'baked', { max: 60, turns: true }));
     const alive = new Set(g.actors ? g.pose(0, 0) : []); alive.add('eyeball');
     for (const q of g.parts) {
+      if (!lib[q.name]) make(q.name, later[q.name]);
       /* big ones first, so that from afar only the start of the list is drawn. Whoever moves keeps their place */
       const d = q.data, n = q.n, size = i => Math.hypot(d[i * 20], d[i * 20 + 4], d[i * 20 + 8]) + Math.hypot(d[i * 20 + 1], d[i * 20 + 5], d[i * 20 + 9]) + Math.hypot(d[i * 20 + 2], d[i * 20 + 6], d[i * 20 + 10]);
       let a = d, sizes = null; if (!alive.has(q.name)) { const o = Array.from({ length: n }, (_, i) => [size(i) / 3 * lib[q.name].r, i]).sort((x, y) => y[0] - x[0]); a = new Float32Array(d.length); o.forEach(([, i], k) => a.set(d.subarray(i * 20, i * 20 + 20), k * 20)); sizes = Float32Array.from(o, x => x[0]); }

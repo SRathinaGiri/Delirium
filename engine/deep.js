@@ -5,11 +5,11 @@
    small one of a larger room. Nothing overlaps, so all of it is really there.
    Each room has its own axes; the traveller is always kept in those of the room they are in,
    and the drawing is scaled so that a room feels the same size on entering it. */
-import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { to } from './accrete.js?v=2.15.0';
-import { pace } from './path.js?v=2.15.0';
-import { ODDITIES, TALL, WALKERS } from './critters.js?v=2.15.0';
+import { add, mul, norm, cross, dot, mix, clamp } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { to } from './accrete.js?v=2.16.0';
+import { pace } from './path.js?v=2.16.0';
+import { ODDITIES, TALL, WALKERS } from './critters.js?v=2.16.0';
 
 const UP = [0, 1, 0], I3 = [[1, 0, 0], UP, [0, 0, 1]], TAU = Math.PI * 2;
 export const HALF = 1.7, Q = .36;
@@ -44,7 +44,7 @@ export function deepParts(kit, doubleStairs) {
       for (const s of [1, -1]) for (const e of [a0, a1]) { bar(0, y + .008, s * e, [.52, .02, .018], { seed: 900 + w }); bar(s * e, y + .008, 0, [.018, .02, .52], { seed: 900 + w }); }
       for (let s = 0; s < 4; s++) { const A = s * Math.PI / 2, t = (u, v) => [Math.cos(A) * u + Math.sin(A) * v, Math.cos(A) * v - Math.sin(A) * u], d = [Math.sin(A), 0, Math.cos(A)], g = y - DEEP, home = s + w & 3;
         const [lx, lz] = t(.42, C + .18); set('lantern', lx, g, lz, d, .05, { house: 3 }); for (const [u, k] of [[-.32, 0], [.02, 1], [.24, 2]]) { const [x, z] = t(u, C + R.f(-.1, .12)); if (home === 0 && k === 1) { const [cx, cz] = t(0, C); set('eyeball', cx, g + .02, cz, d, .2, { tile: 1 }); continue; }
-          if (home === 0) continue; if (k === home - 1) set(R.pick(ODDITIES), x, g, z, d, .062); else who(R.pick(['sit', 'stand', 'point']), [x, g, z], [d[0] * -1, 0, d[2] * -1], R.ok(.5) ? { idle: 1 } : null, M); } }
+          if (home === 0) continue; if (k === home - 1) set(R.pick(ODDITIES), x, g, z, d, .062); else who(R.pick(['rest', 'stand', 'point']), [x, g, z], [d[0] * -1, 0, d[2] * -1], R.ok(.5) ? { idle: 1 } : null, M); } }
       /* where a wall meets the next: one thing that is tall and one that is not */
       const cell = (sx, sz, tall) => { const x = sx * C, z = sz * C, f = norm([-sx, 0, -sz]); if (tall) { set('drum', x, y, z, f, [.27, .075, .27]); set(R.pick(TALL), x, y + .13, z, f, .20, { tile: 2 }); for (let i = 0; i < 3; i++) { const a = R.f(0, TAU); who('stand', [x + Math.sin(a) * .36, y, z + Math.cos(a) * .36], [Math.sin(a), 0, Math.cos(a)], { idle: 1 }, M); } }
         else { set(R.pick(['sun', 'medal', 'gauge', 'port', 'dome']), x, y, z, f, .25, { tile: 2 }); for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * TAU; set(R.pick(['turret', 'finial', 'ball', 'horn', 'piston', 'coil', 'fan'].filter(n => n !== 'coil')), x + Math.sin(a) * .36, y + .01, z + Math.cos(a) * .36, f, .045); } } };

@@ -4,11 +4,11 @@
    are towers. Nothing here is a trick of the drawing: the rooms really are that big.
    A room is 1.3 wide, 1 high and 1.9 long, times its size; it lies along z with its
    floor at y = 0, and 1 is the size that suits the traveller. */
-import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { FIG, RUN } from './accrete.js?v=2.15.0';
-import { face } from './faces.js?v=2.15.0';
-import { WALKERS } from './critters.js?v=2.15.0';
+import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { FIG, RUN } from './accrete.js?v=2.16.0';
+import { face } from './faces.js?v=2.16.0';
+import { WALKERS } from './critters.js?v=2.16.0';
 const UP = [0, 1, 0], X = [1, 0, 0], ZZ = [0, 0, 1], I3 = [X, UP, ZZ], O = { tile: 1 };
 export const HX = .65, HY = 1, LONG = 1.9, GAP = .10, HOLE = { w: .11, h: .245 };
 const SMALL = .32, BIG = 8, SIZES = [1, BIG, SMALL, 1, SMALL, BIG], KINDS = [SMALL, 1, BIG];
@@ -46,7 +46,7 @@ function aliceParts(kit) {
     put('rodm', [0, .91, .95], ...I3, [.006, .09, .006]); B.tube(Array.from({ length: 32 }, (_, i) => [Math.sin(i / 32 * Math.PI * 2) * .13, .80, .95 + Math.cos(i / 32 * Math.PI * 2) * .13]), .008, 6, zone(Z.METAL, zk()), { closed: true, tu: 1 }); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; put('ball', [Math.sin(a) * .13, .822, .95 + Math.cos(a) * .13], ...I3, .020, { house: 3 }); if (i % 2) put('rodm', [Math.sin(a) * .065, .815, .95 + Math.cos(a) * .065], cross(UP, [Math.sin(a), 0, Math.cos(a)]), [Math.sin(a), 0, Math.cos(a)], [0, -1, 0], [.004, .065, .004]); }
     /* who lives here is as big as the furniture */
     const walk = (x, a, b, k, d) => { const m = Math.round((b - a) / RUN), P = Array.from({ length: m + 1 }, (_, i) => [x, 0, mix(a, b, i / m)]); return { P, at: Math.floor(k * m), d }; }; for (const [x, k, d] of [[-.17, .3, 1], [.17, .7, -1]]) { const w = walk(x, .16, 1.74, k, d); who('stand', w.P[w.at], [0, 0, d], { path: w.P, at: w.at, dir: d }); }
-    who('sit', [-.32, .197, .60], X, null); who('sit', [tx, .112, .80], ZZ, null); who('point', [.10, 0, .30], norm([1, 0, 0]), { wave: 1 }); who('stand', [-.42, 0, 1.24], norm([-1, 0, .4]), { idle: 1 });
+    who('sit', [-.276, .197, .60], X, null); who('sit', [tx, .112, .836], ZZ, null); who('point', [.10, 0, .30], norm([1, 0, 0]), { wave: 1 }); who('stand', [-.42, 0, 1.24], norm([-1, 0, .4]), { idle: 1 });
     { const w = walk(-.07, .2, 1.7, .55, -1); pet(WALKERS[2], w.P[w.at], [0, 0, -1], { path: w.P, at: w.at, dir: -1 }); pet('bird', [.52, 0, 1.72], norm([-1, 0, -.6]), null); }
     const g = q.done(true); g.eyeWide = ey; return g; };
   /* the wall at the end of a room of size s, with the door in it, in real measures. It faces -z */
