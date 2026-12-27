@@ -1,26 +1,26 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.14.0';
-import { buildParts } from './engine/parts.js?v=2.14.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.14.0';
-import { grow } from './engine/accrete.js?v=2.14.0';
-import { PALETTES } from './engine/palette.js?v=2.14.0';
-import { createRenderer } from './engine/render.js?v=2.14.0';
-import { faceRing } from './engine/faces.js?v=2.14.0';
-import { moments } from './engine/render.js?v=2.14.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.14.0';
-import { course } from './engine/path.js?v=2.14.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.14.0';
-import { Keys } from './ui/keys.js?v=2.14.0';
-import { Trip } from './engine/trip.js?v=2.14.0';
-import { Sea } from './engine/sea.js?v=2.14.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.14.0';
-import { Ear } from './engine/sound.js?v=2.14.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.14.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.14.0';
-import { Poster } from './ui/poster.js?v=2.14.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.14.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.15.0';
+import { buildParts } from './engine/parts.js?v=2.15.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.15.0';
+import { grow } from './engine/accrete.js?v=2.15.0';
+import { PALETTES } from './engine/palette.js?v=2.15.0';
+import { createRenderer } from './engine/render.js?v=2.15.0';
+import { faceRing } from './engine/faces.js?v=2.15.0';
+import { moments } from './engine/render.js?v=2.15.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.15.0';
+import { course } from './engine/path.js?v=2.15.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.15.0';
+import { Keys } from './ui/keys.js?v=2.15.0';
+import { Trip } from './engine/trip.js?v=2.15.0';
+import { Sea } from './engine/sea.js?v=2.15.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.15.0';
+import { Ear } from './engine/sound.js?v=2.15.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.15.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.15.0';
+import { Poster } from './ui/poster.js?v=2.15.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.15.0';
 
-const VERSION = '2.14.0', $ = id => document.getElementById(id);
+const VERSION = '2.15.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -96,7 +96,7 @@ const sections = [
   { id: 'light', title: 'Light', icon: 'light', params: [
     p('key', 'Key light', 1, 0, 2), p('sunA', 'Direction', -48, -180, 180, { ...I, unit: '°' }), p('sunE', 'Height', 46, 5, 88, { ...I, unit: '°' }), p('soft', 'Soft shadow', .8, 0, 4), p('night', 'Night', 0, 0, 1, { norand: true, wide: true }), p('water', 'Under water', 0, 0, 1, { norand: true, wide: true }), { id: 'sunCam', label: 'Light follows the view', value: true, norand: true, wide: true }] },
   { id: 'back', title: 'Backdrop', icon: 'post', params: [
-    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true },
+    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true }, { id: 'skyMove', label: 'Backdrop moves', value: true, norand: true, wide: true },
     p('halo', 'Wheel', .8, 0, 1), p('bgAmt', 'Strength', .8, 0, 1), { id: 'ownBg', label: 'Own color', value: false, norand: true }, { id: 'bgc', label: 'Color', value: '#0d1a3c', norand: true }, p('haze', 'Haze', .45, 0, 1)] },
   { id: 'finish', title: 'Finish', icon: 'render', params: [
     p('sat', 'Saturation', .92, 0, 2, { norand: true }), p('con', 'Contrast', 1.18, .5, 1.8, { norand: true }), p('tone', 'Brightness', 1, .5, 1.6, { norand: true }), p('vig', 'Vignette', .5, 0, 1, { norand: true }), p('grain', 'Paper grain', .12, 0, 1, { norand: true })] },
@@ -108,7 +108,7 @@ const sections = [
 ];
 const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters']);
 const defs = ids => Object.fromEntries(sections.filter(s => ids.includes(s.id)).flatMap(s => s.params).filter(q => q.id && !q.run && !['confirm', 'host', 'seed', 'zup', 'mturn'].includes(q.id)).map(q => [q.id, q.value]));
-const GROW0 = defs(['hostSec', 'growth', 'structure']), LOOK0 = defs(['color', 'light', 'back', 'finish', 'mind', 'world']); for (const k of ['trip', 'tspeed', 'tfov', 'beat', 'gaze', 'dial']) delete LOOK0[k];
+const GROW0 = defs(['hostSec', 'growth', 'structure']), LOOK0 = defs(['color', 'light', 'back', 'finish', 'mind', 'world']); for (const k of ['trip', 'tspeed', 'tfov', 'beat', 'gaze', 'dial', 'skyMove']) delete LOOK0[k];
 const LOOKS = [
   ['Lapis head', { host: 'head', seed: 1204, palette: 'lapis' }],
   ['Both sides of the stairs', { host: 'gateway', seed: 32, palette: 'carnival', escher: 1, stairs: 5, stairW: 1.15, people: 1.8, rings: 1, ribs: 1, density: .75, coils: 2 }],
@@ -686,7 +686,7 @@ cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect(); 
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.14.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.15.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
     try { await R.tiles; if (T) { T.free(); T = null; } giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); }; photo = p; await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } done(); no(e); return; }
     await over; }); }); return ready;
 }

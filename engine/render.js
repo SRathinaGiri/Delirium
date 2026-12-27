@@ -5,10 +5,10 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.14.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.14.0';
-import { rgb } from './palette.js?v=2.14.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.14.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.15.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.15.0';
+import { rgb } from './palette.js?v=2.15.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.15.0';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -287,7 +287,7 @@ void main(){
   o=vec4(clamp(1.-occ/8.*1.9,0.,1.)*clamp(1.-big/8.*1.35,0.,1.));
 }`;
 const FIN = HEAD + COMMON + `
-uniform sampler2D uC, uD, uN, uA; uniform vec2 uNF, uFull, uOff, uCen; uniform vec3 uVoid, uGlow; uniform float uInk, uInkW, uAO, uSat, uCon, uVig, uZoom, uBgAmt, uHalo, uGrain, uHaze, uSpan, uTone, uSides; uniform vec4 uFog, uIn; uniform sampler2D uP; uniform vec2 uTurn, uPan; uniform int uBg; uniform float uSd; uniform float uNight, uSea, uMono, uBleed, uT2; uniform vec4 uAir;
+uniform sampler2D uC, uD, uN, uA; uniform vec2 uNF, uFull, uOff, uCen; uniform vec3 uVoid, uGlow; uniform float uInk, uInkW, uAO, uSat, uCon, uVig, uZoom, uBgAmt, uHalo, uGrain, uHaze, uSpan, uTone, uSides; uniform vec4 uFog, uIn; uniform sampler2D uP; uniform vec2 uTurn, uPan; uniform int uBg; uniform float uSd; uniform float uNight, uSea, uMono, uBleed, uT2, uSkyT; uniform vec4 uAir;
 out vec4 o;
 float vn2(vec2 p){ ivec2 i=ivec2(floor(p))+4096; vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(hsh(uint(i.x)+hsh(uint(i.y))),3u),h1(hsh(uint(i.x+1)+hsh(uint(i.y))),3u),f.x),mix(h1(hsh(uint(i.x)+hsh(uint(i.y+1))),3u),h1(hsh(uint(i.x+1)+hsh(uint(i.y+1))),3u),f.x),f.y); }
 float lz(ivec2 q){ float d=texelFetch(uD,clamp(q,ivec2(0),textureSize(uD,0)-1),0).r; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-(2.*d-1.)*(uNF.y-uNF.x)); }
@@ -296,7 +296,7 @@ vec3 dec(vec4 a){ vec2 v=a.xy*2.-1.; return vec3(v,sqrt(max(0.,1.-dot(v,v)))); }
 vec3 tile(vec2 u,int m,Set c,float lod){ float h; vec3 k=paint(textureLod(uAtl,vec3(u,m),lod).rgb,textureLod(uAtl,vec3(u,acc(m)),lod).rg,c,h); return k; }
 /* a sky that is a fractal all the way down: space folded and turned inside out, again and again. It drifts, and never comes to an end */
 vec3 heaven(vec2 u,float px,vec3 v,bool pale){
-  float t=uT2*.04+uSd*.37, k0=1.13+.07*sin(t*1.3), a0=.5+.12*sin(t*.6); vec2 p=mat2(cos(a0),sin(a0),-sin(a0),cos(a0))*(u*2.9)+vec2(.42+.30*sin(t*.7),.36+.26*cos(t*.53)); float s=2.9; vec3 col=v*(pale?1.:.85);
+  float t=uSkyT*.04+uSd*.37, k0=1.13+.07*sin(t*1.3), a0=.5+.12*sin(t*.6); vec2 p=mat2(cos(a0),sin(a0),-sin(a0),cos(a0))*(u*2.9)+vec2(.42+.30*sin(t*.7),.36+.26*cos(t*.53)); float s=2.9; vec3 col=v*(pale?1.:.85);
   { /* the wide gaps each hold one great medal */ vec2 g=floor(.5*p+.5+.5), c=mod(p,2.)-1.; float l=length(c), R=.93, f=px*s; uint q=hsh(uint(int(g.x)+512)+hsh(uint(int(g.y)+512)+uint(uSd)*13u)); if(l<R+f){ Set k=pick(q,h1(q,6u)<.5?2:0); vec3 m=tile(c/R*.485+.5,int[5](69,73,66,70,68)[int(h1(q,8u)*5.)*int(step(.001,uFrac))],k,log2(max(1.,px*s/R*.485*256.))); if(uFrac<=0.) m=tile(c/R*.485+.5,MEDS[int(h1(q,8u)*17.)],k,log2(max(1.,px*s/R*.485*256.))); m=mix(m,uPal[13],smoothstep(R*.965-f,R*.965+f,l)); col=mix(col,mix(v,m,pale?.40:.52),1.-smoothstep(R-f,R+f,l)); } }
   for(int i=0;i<9;i++){ p=-1.+2.*fract(.5*p+.5); float r2=max(dot(p,p),1e-4), r=sqrt(r2), f=px*s*1.1, seen=1.-smoothstep(.12,.7,f); if(seen<=0.) break;
     uint q=uint(i)+uint(uSd)*7u; vec3 a=uPal[15+int(h1(q,3u)*5.)], b=uPal[5+int(h1(q,4u)*6.)]; float amt=seen*(pale?.55:.72);
@@ -317,22 +317,22 @@ vec3 back(vec2 fc){
     float s1=7.5; vec2 g=mat2(.866,.5,-.5,.866)*uv*s1; float ld=log2(max(1.,px*s1*256.)); int m1=frac(MEDS[int(h1(uint(uSd)+5u,1u)*17.)],uint(uSd)+5u,1), m2=frac(CLOTH[int(h1(uint(uSd)+5u,2u)*14.)],uint(uSd)+6u,2);
     vec2 e=floor(g); uint q0=hsh(uint(int(e.x)+512)+hsh(uint(int(e.y)+512)+99u)); vec3 t=tile(g,(int(e.x)+int(e.y))%2==0?m1:frac(MEDS[int(h1(q0,1u)*17.)],q0,1),k,ld);
     vec3 t2=tile(uv*17.,m2,k,log2(max(1.,px*17.*256.))); col=mix(col,mix(t,t2,.35)*mix(1.12,.72,smoothstep(.2,1.,lu)),.78*amt); }
-  /* medallions adrift, three sizes deep */
+  /* medallions adrift, three sizes deep. Each turns at its own pace and floats a little, and the near ones wander further */
   if(uBg!=1||r>.80) for(int L=0;L<3;L++){
-    float sc=L==0?11.:L==1?6.5:3.6; vec2 g=uv*sc+vec2(float(L)*17.3+uSd,float(L)*9.1); ivec2 c=ivec2(floor(g)); 
+    float sc=L==0?11.:L==1?6.5:3.6; float at=float(L)*2.1; vec2 g=uv*sc+vec2(float(L)*17.3+uSd,float(L)*9.1)+(vec2(sin(uSkyT*.047+at),cos(uSkyT*.039+at))-vec2(sin(at),cos(at)))*(.22+.14*float(L)); ivec2 c=ivec2(floor(g)); 
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 e=c+ivec2(x,y); uint s=hsh(uint(e.x+512)+hsh(uint(e.y+512)+uint(L)*977u)); if(h1(s,1u)>(L==2?.42:.80)) continue;
-      vec2 ctr=vec2(e)+.5+(vec2(h1(s,2u),h1(s,3u))-.5)*.62; float R=mix(.16,.52,pow(h1(s,4u),1.6)); vec2 d=g-ctr; float l=length(d); if(l>R*1.08) continue;
-      float a=h1(s,5u)*6.28; d=mat2(cos(a),sin(a),-sin(a),cos(a))*d; Set k=pick(s,h1(s,6u)<.35?2:0); vec3 t=tile(d/R*.47+.5,frac(MEDS[int(h1(s,7u)*17.)],s,1),k,log2(max(1.,px*sc/R*.5*256.)));
+      vec2 ctr=vec2(e)+.5+(vec2(h1(s,2u),h1(s,3u))-.5)*.62; { float w=h1(s,9u)*6.28; ctr+=.09*(vec2(sin(uSkyT*.21+w),cos(uSkyT*.17+w))-vec2(sin(w),cos(w)))*.5; } float R=mix(.16,.52,pow(h1(s,4u),1.6)); vec2 d=g-ctr; float l=length(d); if(l>R*1.08) continue;
+      float a=h1(s,5u)*6.28+uSkyT*(.05+.11*h1(s,10u))*(h1(s,11u)<.5?-1.:1.); d=mat2(cos(a),sin(a),-sin(a),cos(a))*d; Set k=pick(s,h1(s,6u)<.35?2:0); vec3 t=tile(d/R*.47+.5,frac(MEDS[int(h1(s,7u)*17.)],s,1),k,log2(max(1.,px*sc/R*.5*256.)));
       float sh=.62+.5*clamp(dot(vec3(d/R,sqrt(max(0.,1.-l*l/R/R))),vec3(-.4,.55,.72)),0.,1.); t*=sh; t=mix(t,k.gold,smoothstep(R*.93,R*.96,l)); t=mix(t,uPal[0],smoothstep(R*1.0-px*sc,R*1.0+px*sc*.5,l));
       float dep=L==0?.40:L==1?.62:.85; col=mix(col,mix(v,t,dep*amt),(1.-smoothstep(R*1.08-px*sc*1.5,R*1.08,l))); } }
-  if(uBg==0||uBg==1){ /* dust */ vec2 g=uv*64.; ivec2 c=ivec2(floor(g)); uint s=hsh(uint(c.x+2048)+hsh(uint(c.y+2048))); vec2 d=fract(g)-.5-(vec2(h1(s,2u),h1(s,3u))-.5)*.6; if(uBg==0||r>1.05) col=mix(col,mix(uPal[11],uPal[15+int(h1(s,5u)*5.)],.5),step(h1(s,1u),.42)*(1.-smoothstep(.09,.17,length(d)*(1.+h1(s,4u)*2.)))*.65*amt); }
+  if(uBg==0||uBg==1){ /* dust */ vec2 g=(uv+.02*vec2(sin(uSkyT*.043),1.-cos(uSkyT*.037)))*64.; ivec2 c=ivec2(floor(g)); uint s=hsh(uint(c.x+2048)+hsh(uint(c.y+2048))); vec2 d=fract(g)-.5-(vec2(h1(s,2u),h1(s,3u))-.5)*.6; if(uBg==0||r>1.05) col=mix(col,mix(uPal[11],uPal[15+int(h1(s,5u)*5.)],.5),step(h1(s,1u),.42)*(1.-smoothstep(.09,.17,length(d)*(1.+h1(s,4u)*2.)))*.65*amt); }
   }
   if(uHalo>0.){
     /* a wheel of ornament behind the head, ring by ring */
     float R=.93; if(r<R){ float n=9., k=floor(r/R*n), f=fract(r/R*n); uint s=hsh(uint(k)+uint(uSd)*131u+77u); Set c=pick(s,int(k)%3==1?2:0); float cnt=max(6.,floor(6.2831853*(k+.5)*(mod(k,2.)<.5?1.:.5))); 
-      float lod=log2(max(1.,px/uZoom/R*n*256.)); int m=int(k)%2==0?frac(MEDS[int(h1(s,7u)*17.)],s,1):frac(BANDS[int(h1(s,8u)*11.)],s,2); vec3 t=tile(vec2(an*cnt,f),m,c,lod); t=mix(t,uPal[13],(1.-smoothstep(.03,.06,min(f,1.-f)))); t=mix(t,uPal[0],(1.-smoothstep(.008,.022,min(f,1.-f))));
+      float lod=log2(max(1.,px/uZoom/R*n*256.)); int m=int(k)%2==0?frac(MEDS[int(h1(s,7u)*17.)],s,1):frac(BANDS[int(h1(s,8u)*11.)],s,2); float go=uSkyT*(.0035+.0045*h1(s,9u))*(int(k)%2==0?1.:-1.); vec3 t=tile(vec2((an+go)*cnt,f),m,c,lod); t=mix(t,uPal[13],(1.-smoothstep(.03,.06,min(f,1.-f)))); t=mix(t,uPal[0],(1.-smoothstep(.008,.022,min(f,1.-f))));
       col=mix(col,mix(v*1.1,t,.30+.42*uHalo)*(.80+.34*(1.-r/R)),min(1.,uHalo*3.)); }
-    else if(r<1.22){ float n=36., t=abs(fract(an*n)-.5)*2., lim=(1.22-r)/(1.22-R); float b=(1.-smoothstep(lim-.05,lim+.02,1.-t)); float g2=step(fract(an*n*.5),.5); vec3 rc=g2>.5?uPal[13]:uPal[15+int(h1(uint(uSd)+9u,3u)*5.)]; rc*=.82+.30*step(.62,fract(t*5.+r*14.)); rc=mix(rc,uPal[0],smoothstep(lim-.22,lim-.14,1.-t)); col=mix(col,mix(v,rc,.30+.5*uHalo),b*min(1.,uHalo*3.)); }
+    else if(r<1.22){ an=fract(an+uSkyT*.0022); float n=36., t=abs(fract(an*n)-.5)*2., lim=(1.22-r)/(1.22-R); float b=(1.-smoothstep(lim-.05,lim+.02,1.-t)); float g2=step(fract(an*n*.5),.5); vec3 rc=g2>.5?uPal[13]:uPal[15+int(h1(uint(uSd)+9u,3u)*5.)]; rc*=.82+.30*step(.62,fract(t*5.+r*14.)); rc=mix(rc,uPal[0],smoothstep(lim-.22,lim-.14,1.-t)); col=mix(col,mix(v,rc,.30+.5*uHalo),b*min(1.,uHalo*3.)); }
     col+=uGlow*(pale?.0:.20)*exp(-r*r*3.2)*uHalo;
   }
   return col;
@@ -578,7 +578,7 @@ export function createRenderer(gl, lean) {
     gl.useProgram(pF.p); common(pF); bind(pF, 'uAtl', 0, atl, true); bind(pF, 'uC', 1, T.c); bind(pF, 'uD', 2, T.d); bind(pF, 'uN', 3, T.n); bind(pF, 'uA', 4, T.a); bind(pF, 'uP', 5, cam.inner ? cam.inner.tex : T.c);
     const yr = Math.atan2(X[1], Y[1]);
     const q = sub([0, .12, 0], cam.eye), qz = dot(q, f), cx = city ? 0 : dot(q, X) / qz / tn / 2, cyy = city ? 0 : dot(q, Y) / qz / tn / 2;
-    uni(pF, { uNF: [near, far], uFull: [W, H], uOff: [win.x + jx, win.y + jy], uCen: [cx, cyy], uZoom: 1.95 / (Math.max(.3, qz) * tn * 2), uVoid: voidc, uGlow: glow, uInk: S.ink, uInkW: Math.max(1, S.inkW * H / 1000), uAO: S.ao * (city ? .7 : 1), uSat: S.sat, uCon: S.con, uVig: S.vig, uBgAmt: S.bgAmt, uHalo: city ? 0 : S.halo, uGrain: S.grain, uHaze: S.haze, uSpan: d, uTone: S.tone, uSides: S.sides || 0, uFog: scene.fog || [0, 0, 0, 0], uIn: cam.inner ? cam.inner.at : [0, 0, 0, 0], uPan: cam.pan || [0, 0], uTurn: cam.up ? [Math.cos(yr), Math.sin(yr)] : [1, 0], uSd: S.seed % 97, uNight: night, uSea: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time, uAir: sea ? [...[.030, .200, .245].map((v, i) => v * (1 - night * .72) + voidc[i] * .12), Math.max(sea, night)] : night ? [...[.055, .070, .135].map((v, i) => v + voidc[i] * .3), night] : [0, 0, 0, 0] });
+    uni(pF, { uNF: [near, far], uFull: [W, H], uOff: [win.x + jx, win.y + jy], uCen: [cx, cyy], uZoom: 1.95 / (Math.max(.3, qz) * tn * 2), uVoid: voidc, uGlow: glow, uInk: S.ink, uInkW: Math.max(1, S.inkW * H / 1000), uAO: S.ao * (city ? .7 : 1), uSat: S.sat, uCon: S.con, uVig: S.vig, uBgAmt: S.bgAmt, uHalo: city ? 0 : S.halo, uGrain: S.grain, uHaze: S.haze, uSpan: d, uTone: S.tone, uSides: S.sides || 0, uFog: scene.fog || [0, 0, 0, 0], uIn: cam.inner ? cam.inner.at : [0, 0, 0, 0], uPan: cam.pan || [0, 0], uTurn: cam.up ? [Math.cos(yr), Math.sin(yr)] : [1, 0], uSd: S.seed % 97, uNight: night, uSea: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time, uSkyT: S.skyMove === false ? 0 : time, uAir: sea ? [...[.030, .200, .245].map((v, i) => v * (1 - night * .72) + voidc[i] * .12), Math.max(sea, night)] : night ? [...[.055, .070, .135].map((v, i) => v + voidc[i] * .3), night] : [0, 0, 0, 0] });
     gl.uniform1i(pF.u.uBg, { cosmos: 0, sun: 1, print: 2, plain: 3, fractal: 4 }[S.bg]); tri(); gl.disable(gl.BLEND);
     if (S.echo > 0 || scene.echoes) echoes(T, S, cam, scene, items, { time, px, bend, hl, sea, warp, VP, past, smear: [1 - (win.y + T.h / 2) / H, -.5 * T.h / H, smear], rate, voidc, glow, n });
   }
