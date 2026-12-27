@@ -5,11 +5,11 @@
    those who live on the wall. Whoever walks up one takes gravity along: the whole room rolls
    until that wall is the floor. At an opening one walks round the edge, onto the other side.
    turn holds how the house lies just now, as three axes; flying and gliding it lies as built. */
-import { add, sub, mul, mad, norm, cross, dot, mix, clamp, smooth, rng, rotAbout } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { RUN, to } from './accrete.js?v=2.15.0';
-import { ODDITIES, WALKERS } from './critters.js?v=2.15.0';
-import { UP, X, ZZ, I3, TAU, seat, unseat, gather } from './place.js?v=2.15.0';
+import { add, sub, mul, mad, norm, cross, dot, mix, clamp, smooth, rng, rotAbout } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { RUN, to } from './accrete.js?v=2.16.0';
+import { ODDITIES, WALKERS } from './critters.js?v=2.16.0';
+import { UP, X, ZZ, I3, TAU, seat, unseat, gather } from './place.js?v=2.16.0';
 export const ROOM = 3, IN = 1.42, HOLE = .62, STEP = .055, FLIGHT = 7; const LANE = .83, EYE = .24, REACH = FLIGHT * STEP;
 /* the six floors: which way is up on each */
 const FACES = [[X, UP, ZZ], [X, [0, -1, 0], [0, 0, -1]], [[0, 1, 0], [-1, 0, 0], ZZ], [[0, -1, 0], [1, 0, 0], ZZ], [X, ZZ, [0, -1, 0]], [X, [0, 0, -1], UP]];
@@ -29,7 +29,7 @@ function room(kit, seed) {
     for (const a of [1, -1]) for (const b of [1, -1]) { on('ball', [a * (HOLE + .005), .035, b * (HOLE + .005)], .030, { house: 3 }); on('medal', [a * 1.02, .002, b * 1.02], .30, { seed: s0 + 9 + f }); }
     /* people on their rounds, two lots of them against each other */
     for (let i = 0, n = 2 + f % 2; i < n; i++) round(R.pick(['stand', 'walk']) === 'walk' ? 'stand' : 'stand', path, (i + .3 * R()) / n * path.n, f % 2 ? 1 : -1, M);
-    who(R.pick(['point', 'sit']), [HOLE + .02, -IN + .012, R.f(-.4, .4)], [-1, 0, 0], { wave: 1 }, M); if (f % 3 === 0) pet(R.pick(WALKERS), [-.86, -IN, .5], [0, 0, 1], null, M);
+    const w = R.pick(['point', 'sit']); who(w, [HOLE + (w === 'sit' ? .02 : .09), -IN + (w === 'sit' ? .012 : 0), R.f(-.4, .4)], [-1, 0, 0], { wave: 1 }, M); if (f % 3 === 0) pet(R.pick(WALKERS), [-.86, -IN, .5], [0, 0, 1], null, M);
   });
   /* the flights, one along each of the twelve edges: as good for one side as for the other */
   let n = 0; for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) { const A = FACES[a][1], C = FACES[b][1]; if (dot(A, C)) continue; const S = cross(A, C), k = n++, corner = mul(add(A, C), -IN), w = .42;

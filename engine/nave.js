@@ -2,11 +2,11 @@
    pattern (render.js, glass) and lets the sun carry it onto the floor, the pillars and the people.
    Bays lie BAY apart along z, a window in the middle of each; every ROW bays a screen with a rose
    window crosses the nave. The sizes of the windows are written down here and in the shader. */
-import { add, mul, mad, cross, clamp, mix, norm, smooth } from './vec.js?v=2.15.0';
-import { Z, zone } from './build.js?v=2.15.0';
-import { RUN } from './accrete.js?v=2.15.0';
-import { ODDITIES } from './critters.js?v=2.15.0';
-import { UP, X, ZZ, TAU, seat, unseat, gather, heading } from './place.js?v=2.15.0';
+import { add, mul, mad, cross, clamp, mix, norm, smooth } from './vec.js?v=2.16.0';
+import { Z, zone } from './build.js?v=2.16.0';
+import { RUN } from './accrete.js?v=2.16.0';
+import { ODDITIES } from './critters.js?v=2.16.0';
+import { UP, X, ZZ, TAU, seat, unseat, gather, heading } from './place.js?v=2.16.0';
 export const BAY = 4, ROW = 5; const PX = 2.1, WX = 3.9, SPRING = 6.2, CROWN = 8.55, GLASS = zone(11, 0), G = { w: 1.15, sill: 1.0, up: 3.9, k: 1.6 }, ROSE = { y: 5.6, r: 1.35 }, DOOR = { w: 1.35, up: 2.3 };
 /* a pointed arch: half as wide as this at height h above the spring line */
 const ogive = (w, h, k = 1.6) => { const R = w * k; return Math.max(0, Math.sqrt(Math.max(0, R * R - h * h)) - (R - w)); }, rise = (w, k = 1.6) => w * Math.sqrt(k * k - (k - 1) * (k - 1));
@@ -17,7 +17,7 @@ function bay(kit, seed) {
   const pan = (c, s, a0, a1, y0, y1, m, T, b0 = a0, b1 = a1) => { const v = [[a0, y0], [a1, y0], [b1, y1], [b0, y1]]; if (s > 0) v.reverse(); B.quad(...v.map(p => [c, p[1], p[0]]), m, v.map(p => [p[0] * T + .5, p[1] * T])); };
   const flat = (x0, x1, z0, z1, y, m, T, up = true) => { const v = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]; if (!up) v.reverse(); B.quad(...v.map(p => [p[0], y, p[1]]), m, v.map(p => [p[0] * T + .5, p[1] * T + .5])); };
   /* the floor: a carpet of tiles, two borders, and one great medallion */
-  flat(-1.55, 1.55, -H, H, 0, zone(Z.ORN, zk()), 1.25); for (const s of [1, -1]) { flat(...[s * 1.55, s * 1.80].sort((a, b) => a - b), -H, H, 0, zone(Z.BAND, 60), 4); flat(...[s * 1.80, s * WX].sort((a, b) => a - b), -H, H, 0, zone(Z.ORN, 61), 1.5); } put('medal', [0, .003, 0], X, UP, ZZ, [1.25, .10, 1.25], { tile: 1 });
+  flat(-1.55, 1.55, -H, H, 0, zone(Z.ORN, zk()), 1.25); for (const s of [1, -1]) { flat(...[s * 1.55, s * 1.80].sort((a, b) => a - b), -H, H, 0, zone(Z.BAND, 60), 4); flat(...[s * 1.80, s * WX].sort((a, b) => a - b), -H, H, 0, zone(Z.ORN, 61), 1.5); } put('medal', [0, .003, 0], X, UP, ZZ, [1.25, .012, 1.25], { tile: 1 });
   for (const s of [1, -1]) {
     /* the outer wall, its window and the splay round it */
     const m = zone(Z.ORN, zk()), low = zone(Z.BAND, zk()), prof = [[G.sill, G.w], ...arch(G.w, G.up, 10)], out = s * (WX + .20); pan(s * WX, -s, -H, H, 0, G.sill - .14, zone(Z.ORN, 62), 2); pan(s * WX, -s, -H, H, G.sill - .14, G.sill, low, 5);
@@ -40,7 +40,7 @@ function bay(kit, seed) {
   put('ball', [0, CROWN - .28, 0], X, UP, ZZ, .16, { house: 3 }); put('rodm', [0, 6.6, 0], X, UP, ZZ, [.014, 1.7, .014]); put('sun', [0, 4.9, 0], X, [0, -1, 0], [0, 0, -1], .62, { spin: .12, tile: 1 }); put('flange', [0, 4.9, 0], X, UP, ZZ, .30); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; put('lantern', [Math.cos(a) * .62, 4.66, Math.sin(a) * .62], X, UP, ZZ, .10, { house: 3 }); }
   /* people: processions up and down the middle, rows of listeners, or something to marvel at */
   const path = Array.from({ length: Math.floor((BAY - .3) / RUN) }, (_, i) => [0, 0, -H + .15 + i * RUN]), side = path.map(() => X); for (const [w, n] of [[.45, 2], [1.35, 3]]) for (let i = 0; i < n; i++) { const at = Math.floor((i + .4 + .2 * R()) / n * path.length); who('stand', path[at], [0, 0, i % 2 ? 1 : -1], { path, side, hw: w, at, dir: i % 2 ? 1 : -1 }); }
-  if (seed % 3 === 0) for (const s of [1, -1]) for (let i = 0; i < 5; i++) { const z = -1.3 + i * .6; put('cube', [s * .98, .07, z], X, UP, ZZ, [.40, .012, .07], { tile: 1, seed: seed + 6 }); put('cube', [s * .98, .13, z - .075], X, UP, ZZ, [.40, .13, .010], { tile: 1, seed: seed + 7 }); for (let k = 0; k < 4; k++) if (R.ok(.62)) who('sit', [s * .98 + (k - 1.5) * .19, .082, z + .02], [0, 0, 1]); }
+  if (seed % 3 === 0) for (const s of [1, -1]) for (let i = 0; i < 5; i++) { const z = -1.3 + i * .6; put('cube', [s * .98, .07, z], X, UP, ZZ, [.40, .012, .07], { tile: 1, seed: seed + 6 }); put('cube', [s * .98, .13, z - .075], X, UP, ZZ, [.40, .13, .010], { tile: 1, seed: seed + 7 }); for (let k = 0; k < 4; k++) if (R.ok(.62)) who('sit', [s * .98 + (k - 1.5) * .19, .082, z + .054], [0, 0, 1]); }
   if (seed % 3 === 1) for (const s of [1, -1]) { put('column', [s * 1.12, 0, .4], X, UP, ZZ, [.17, .55 / 3.96, .17], { tile: 1 }); put(R.pick(ODDITIES), [s * 1.12, .55, .4], [0, 0, -s], UP, [-s, 0, 0], .34); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .5; who('stand', [s * 1.12 + Math.cos(a) * .36, 0, .4 + Math.sin(a) * .36], [-Math.cos(a), 0, -Math.sin(a)]); } }
   if (seed % 3 === 2) for (const s of [1, -1]) { const N = 9; for (let i = 0; i < N; i++) { const h = .5 + .8 * Math.sin((i + .5) / N * Math.PI); put('rodm', [s * 1.28, .25 + h / 2, -.95 + i * .235], X, UP, ZZ, [.075, h / 2, .075], { seed: seed + 9 }); put('finial', [s * 1.28, .25 + h, -.95 + i * .235], X, UP, ZZ, .10, { tile: 1 }); } put('cube', [s * 1.28, .13, 0], X, UP, ZZ, [.13, .13, 1.2], { tile: 2 }); who('point', [s * .98, 0, 0], [s, 0, 0], { wave: 1 }); }
   return [shell.done(true), q.done(true)];
