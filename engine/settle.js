@@ -1,7 +1,7 @@
 /* settle.js — sets people down on what is really there. Growing works with a rough idea of the shape; when all is built,
    this looks at the triangles near everybody's feet, and moves, shortens a way, or sends somebody home. */
-import { add, sub, mul, mad, dot } from './vec.js?v=2.17.0';
-import { PEOPLE, known } from './people.js?v=2.17.0';
+import { add, sub, mul, mad, dot } from './vec.js?v=2.18.0';
+import { PEOPLE, known } from './people.js?v=2.18.0';
 const to = (M, v) => M ? [0, 1, 2].map(i => M[0][i] * v[0] + M[1][i] * v[1] + M[2][i] * v[2]) : v;
 const C = .1, key = (x, y, z) => (x + 64) * 16384 + (y + 64) * 128 + z + 64, cell = v => Math.floor(v / C), N = 80, inside = (x, y, z) => Math.abs(x) < N / 2 && Math.abs(y) < N / 2 && Math.abs(z) < N / 2, at = (x, y, z) => ((x + N / 2) * N + y + N / 2) * N + z + N / 2;
 /* all triangles near these points, in boxes */
@@ -18,7 +18,7 @@ function nearby(points, meshes, parts) {
   return (o, d, far) => { let best = far; const seen = new Set(), n = Math.ceil(far / .04); for (let s = 0; s <= n; s++) { const t = s / n * far, x = cell(o[0] + d[0] * t), y = cell(o[1] + d[1] * t), z = cell(o[2] + d[2] * t), k = inside(x, y, z) ? want[at(x, y, z)] : 0; if (!k || seen.has(k)) continue; seen.add(k); for (const i of lists[k]) {
     const ex = T[i + 3], ey = T[i + 4], ez = T[i + 5], fx = T[i + 6], fy = T[i + 7], fz = T[i + 8], px = d[1] * fz - d[2] * fy, py = d[2] * fx - d[0] * fz, pz = d[0] * fy - d[1] * fx, q = ex * px + ey * py + ez * pz; if (Math.abs(q) < 1e-12) continue; const sx = o[0] - T[i], sy = o[1] - T[i + 1], sz = o[2] - T[i + 2], u = (sx * px + sy * py + sz * pz) / q; if (u < 0 || u > 1) continue; const rx = sy * ez - sz * ey, ry = sz * ex - sx * ez, rz = sx * ey - sy * ex, w = (d[0] * rx + d[1] * ry + d[2] * rz) / q; if (w < 0 || u + w > 1) continue; const h = (fx * rx + fy * ry + fz * rz) / q; if (h > 0 && h < best) best = h; } } return best < far ? best : null; };
 }
-export const SOLES = { stand: [[.075, .01], [-.075, .02]], point: [[.09, .01], [-.08, 0]], walk: [[.06, .08], [0, 0]], rest: [[.07, .23], [-.08, .25], [0, 0]], floor: [[.07, .32], [-.08, .28], [0, 0]] };
+export const SOLES = { stand: [[.075, .01], [-.075, .02]], point: [[.09, .01], [-.08, 0]], walk: [[.06, .08], [0, 0]], fever: [[.075, .01], [-.075, .02]], cheer: [[.075, .01], [-.075, .02]], groove: [[.075, .01], [-.075, .02]], rest: [[.07, .23], [-.08, .25], [0, 0]], floor: [[.07, .32], [-.08, .28], [0, 0]] };
 export function settle(host, baked, inst, actors) {
   if (!known.lib) return 0; const still = [], ways = [], points = [], ROUTES = new Map(), byAt = new Map(actors.map(a => [a.part + '|' + a.i, a]));
   for (const [name, D] of inst) { const pose = name.split('.')[0]; if (!SOLES[pose] || !PEOPLE.includes(pose)) continue; for (let i = 0; i < D.length; i += 20) { if (D[i + 15]) continue; const a = byAt.get(name + '|' + i / 20); if (a && a.path) { if (!a.loop) { ways.push({ a, D, i }); ROUTES.set(a.path, null); points.push(...a.path.flatMap((p, j) => a.side ? [to(a.M, mad(p, a.side[j], -.2 * a.hw))] : [p])); } continue; } still.push({ D, i, pose, a }); points.push([D[i + 3], D[i + 7], D[i + 11]]); } }

@@ -4,27 +4,28 @@
    with other colors, turns and sizes. The grid repeats, so there is no end to it,
    and the drawing can curl it: along the way, until the far end of the city hangs
    overhead, or across it, into a tunnel. Positions here are on flat ground, y = 0. */
-import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.17.0';
-import { Builder, Z, zone } from './build.js?v=2.17.0';
-import { libraryHost } from './host.js?v=2.17.0';
-import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.17.0';
-import { somebody } from './people.js?v=2.17.0';
-import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.17.0';
+import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.18.0';
+import { Builder, Z, zone } from './build.js?v=2.18.0';
+import { libraryHost } from './host.js?v=2.18.0';
+import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.18.0';
+import { somebody } from './people.js?v=2.18.0';
+import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.18.0';
 
-import { Hall, hallParts, HIGH } from './hall.js?v=2.17.0';
-import { Deep, deepParts } from './deep.js?v=2.17.0';
-import { Sea } from './sea.js?v=2.17.0';
-import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.17.0';
-import { Stairs } from './stairs.js?v=2.17.0';
-import { Alice } from './alice.js?v=2.17.0';
-import { Rooms } from './rooms.js?v=2.17.0';
-import { Library } from './library.js?v=2.17.0';
-import { Works } from './works.js?v=2.17.0';
-import { Paper } from './paper.js?v=2.17.0';
-import { Nave } from './nave.js?v=2.17.0';
-import { faceParts } from './faces.js?v=2.17.0';
-import { moments } from './render.js?v=2.17.0';
-import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.17.0';
+import { Hall, hallParts, HIGH } from './hall.js?v=2.18.0';
+import { Deep, deepParts } from './deep.js?v=2.18.0';
+import { Sea } from './sea.js?v=2.18.0';
+import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.18.0';
+import { Stairs } from './stairs.js?v=2.18.0';
+import { Alice } from './alice.js?v=2.18.0';
+import { Rooms } from './rooms.js?v=2.18.0';
+import { Library } from './library.js?v=2.18.0';
+import { Works } from './works.js?v=2.18.0';
+import { Paper } from './paper.js?v=2.18.0';
+import { Nave } from './nave.js?v=2.18.0';
+import { Disco } from './disco.js?v=2.18.0';
+import { faceParts } from './faces.js?v=2.18.0';
+import { moments } from './render.js?v=2.18.0';
+import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.18.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0], BASE = 1.8;            // an object's lowest point is y = -1.8
 export const PITCH = 5.4, BRIDGE = [1.75, 3.25];                // bridges keep to this band of heights
@@ -94,7 +95,7 @@ function plaza(seed, kind) {
   const g = q.done(); g.eyeWide = kind === 'spiral' ? [] : [1.2]; return g;
 }
 
-export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', rooms: 'Gravity rooms', library: 'Infinite library', works: 'Inside the machine', paper: 'Paper world', nave: 'Kaleidoscope cathedral', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
+export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', rooms: 'Gravity rooms', library: 'Infinite library', works: 'Inside the machine', paper: 'Paper world', nave: 'Kaleidoscope cathedral', disco: 'Disco without end', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
 /* the little planet: how strongly the ground curves away underfoot, or, turned inside out, up and overhead */
 const BALL = 8 * PITCH / TAU, HOLLOW = 9.4; export const ballAt = u => (1 - u) / BALL - u / HOLLOW;
 const SPAN = { planet: { nx: 8, nz: 8, p: PITCH, x: 7, z: 7, fog: [17, 52, .72] }, city: { nx: 8, nz: 20, p: PITCH, x: 8, z: 10, fog: [9, 34, .92] }, tunnel: { nx: 6, nz: 16, p: PITCH, x: 3, z: 8, fog: [9, 26, .95] }, mirrors: { nx: 2, nz: 2, p: 4.5, x: 4, z: 5, fog: [8, 20, .95] }, fair: { nx: NX, nz: NZ, p: PITCH, x: 7, z: 8, fog: [10, 32, .92] } };
@@ -103,7 +104,7 @@ const hash = (a, b, c) => { let h = Math.imul(a + 71, 374761393) ^ Math.imul(b +
 const wrap = (v, n) => ((v % n) + n) % n;
 
 export class City {
-  constructor() { this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash), rooms: new Rooms(hash), library: new Library(hash), works: new Works(hash), paper: new Paper(hash), nave: new Nave(hash) }; }
+  constructor() { this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash), rooms: new Rooms(hash), library: new Library(hash), works: new Works(hash), paper: new Paper(hash), nave: new Nave(hash), disco: new Disco(hash) }; }
   /* the objects are the same in every city, so they are grown once; the seed only decides who stands where */
   build(R, light, step) { if (this.job) return this.job; const run = this.run = {}; return this.job = this.#build(R, light, step, run).catch(e => { if (this.run === run) this.job = null; throw e; }); }
   async #build(R, light, step, run) {

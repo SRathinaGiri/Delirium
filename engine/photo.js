@@ -3,8 +3,8 @@
    ornament stays as fine as it is and whatever is out of focus blurs as it does through glass. From there light is
    followed for real: to the lamps, off one thing onto the next, out to the sky. For that every triangle, just as it
    stands, bent and melted, is read back from the card and sorted into a tree of boxes (bvh.js). */
-import { VS, FS, COMMON, HEAD } from './render.js?v=2.17.0';
-import { rgb } from './palette.js?v=2.17.0';
+import { VS, FS, COMMON, HEAD } from './render.js?v=2.18.0';
+import { rgb } from './palette.js?v=2.18.0';
 const VQ = HEAD + 'layout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }', WIDE = 4096, LAMPS = 24;
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(...a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lin = c => c.map(v => v ** 2.2);
 /* every corner as it stands in the picture */
@@ -14,13 +14,14 @@ const FG = FS.split('  /* light: a key with a real shadow')[0].replace('layout(l
 vec2 oct(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); }`) + `
   vec3 g=normalize(cross(dFdx(vB),dFdy(vB))); if(any(isnan(g))) g=normalize(curled(normalize(vN)));
   vec2 e=floor((oct(g)*.5+.5)*4095.+.5); float rough=mode==6?.12:mode==1?.42:mode==7||mode==10?.50:mode==8?.38:.58; rough=mix(rough,.27,clamp(met,0.,1.));
+  if(mode==12){ col=mix(uPal[0]*.3,vec3(.93),ball); met=ball; rough=mix(.5,.06,ball); }
   bool glow=em>.02&&mode!=11; oC=vec4(clamp(col,0.,1.),clamp(met,0.,1.)); if(glow) oC.rgb=mix(oC.rgb,lit,min(1.,em)*.7);
   oN=vec4(normalize(curled(n)),mode==11?20.:glow?1.+min(em,1.)*8.:rough); oP=vec4(vB,1.+e.x*4096.+e.y); }`;
 const GLASSY = FS.slice(FS.indexOf('vec3 glass(vec2 p'), FS.indexOf('/* light through moving water */'));
 const TRACE = HEAD + COMMON + `
 precision highp usampler2D;
 uniform sampler2D uC, uN, uP, uNode, uTri, uBack, uPrev; uniform usampler2D uShade; uniform float uWas;
-uniform vec3 uEye, uMid, uKeyAt, uKeyCol, uTop, uBot, uBox1, uBox2, uFill, uLampCol, uSun; uniform vec4 uLamp[${LAMPS}]; uniform int uLamps, uBounce; uniform float uKeyR, uEps, uGloss, uGlow, uCap, uNave, uT2, uExp, uSoftBack; uniform vec2 uAt, uFull, uOff, uLens, uNF; uniform vec4 uFog; uniform vec3 uFwd, uX, uY; uniform float uTan; uniform uint uTurn; out vec4 o;
+uniform vec3 uEye, uMid, uKeyAt, uKeyCol, uTop, uBot, uBox1, uBox2, uFill, uLampCol, uSun; uniform vec4 uLamp[${LAMPS}]; uniform int uLamps, uBounce; uniform float uKeyR, uEps, uGloss, uGlow, uCap, uNave, uT2, uExp, uSoftBack; uniform vec2 uAt, uFull, uOff, uLens, uNF; uniform vec4 uFog, uDisco; uniform vec3 uFwd, uX, uY; uniform float uTan; uniform uint uTurn; out vec4 o;
 uint rs; float rnd(){ rs=rs*747796405u+2891336453u; uint w=((rs>>((rs>>28u)+4u))^rs)*277803737u; return float((w>>22u)^w)*2.3283064e-10; }
 vec2 pair(int k){ /* evenly spread from frame to frame, and different from pixel to pixel */ vec2 r=vec2(rnd(),rnd()); if(k>4) return r; uint s=hsh(uint(gl_FragCoord.x)+hsh(uint(gl_FragCoord.y)+uint(k)*7919u)); vec2 a=k==0?vec2(.7548777,.5698403):k==1?vec2(.4142136,.7320508):k==2?vec2(.2360680,.6457513):k==3?vec2(.3166248,.6055513):vec2(.1231056,.3588989); return fract(vec2(h1(s,1u),h1(s,2u))+float(uTurn)*a); }
 vec3 vn3o(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); float t=max(-n.z,0.); n.x+=n.x>=0.?-t:t; n.y+=n.y>=0.?-t:t; return normalize(n); }
@@ -44,6 +45,8 @@ void skin(int i,vec3 b,vec3 d,vec3 hit,out vec3 alb,out float met,out float roug
   float z=1.-b.x-b.y; n=vn3o(unpackSnorm2x16(a.x))*z+vn3o(unpackSnorm2x16(a.y))*b.x+vn3o(unpackSnorm2x16(a.z))*b.y; n=dot(n,n)>1e-6?normalize(n):gn; if(dot(gn,d)>0.) gn=-gn; if(dot(n,gn)<0.) n=-n; if(dot(n,d)>-.02) n=normalize(n-d*(dot(n,d)+.02));
   vec2 uv=unpackHalf2x16(c.x)*z+unpackHalf2x16(c.y)*b.x+unpackHalf2x16(c.z)*b.y; int mode=int(c.w&255u), m=int((c.w>>8)&255u), fam=int((c.w>>16)&15u); Set s=pick(a.w,fam); float h; met=0.; rough=.6; em=vec3(0.);
   if(mode==11){ vec3 q=hit+vec3(uAt.x,0.,uAt.y); bool rose=abs(gn.z)>.5; float k=floor(q.z/4.+.5); alb=vec3(.05); vec3 g=rose?glass((q.xy-vec2(0.,5.6))/1.05,floor(q.z/4.)*2.+901.,uT2,.02):glass(vec2(q.z-k*4.,q.y-3.1)/1.15,k*2.+(q.x>0.?1.:0.),uT2,.02); em=pow(max(g,0.),vec3(2.2))*3.; return; }
+  if(mode==13||mode==14){ alb=vec3(.05); em=pow(mode==13?tiles(hit.xz+uAt,hit.y>uDisco.x?1.:0.):neon(m),vec3(2.2))*uGlow*2.4; return; }
+  if(mode==12){ alb=vec3(.85); met=1.; rough=.12; return; }
   if(mode==1) alb=s.mid; else if(mode==2){ alb=s.gold; if(dot(alb,vec3(.33))<.35) alb=uPal[13]; met=1.; rough=.27; } else if(mode==5) alb=uPal[0]*.7; else if(mode==10) alb=mix(uPal[11],vec3(1.),.25); else if(mode==9) alb=uPal[0]*.4; else if(mode==7) alb=mix(uPal[3],uPal[11],.3); else if(mode==6) alb=uPal[11]; else if(fam==1||mode==8) alb=mix(s.mid,mix(s.ivory,s.gold,.4),.38);
   else { bool flat1=uv.x<-90.; vec3 t=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,m),flat1?7.:2.5).rgb; vec2 t2=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,acc(m)),flat1?7.:2.5).rg; alb=paint(t,t2,s,h); }
   if((mode==5&&h1(a.w&0x7fffffu,21u)<.7)||fam==3) em=vec3(1.,.45,.09)*uGlow*(fam==3?3.:1.6); alb=pow(clamp(alb,0.,1.),vec3(2.2)); }
@@ -61,9 +64,10 @@ void main(){
   int stage=0, b=0; float pick1=0.; vec2 r=vec2(0.); vec3 v=-d, s=p;
   for(int it=0;it<28;it++){
     vec3 l=vec3(0.), pend=vec3(0.); float far=1e6; bool go=false;
-    if(stage==0){ rad+=min(thr*em,vec3(b==0?40.:uCap)); if(b>=uBounce){ rad+=thr*(alb*uFill); break; } v=-d; s=p+gn*uEps; r=pair(b*2); pick1=rnd(); stage=uNave>0.?1:2; }
-    if(stage==1){ /* the sun behind the stained glass */ l=normalize(uSun+(vec3(rnd(),rnd(),rnd())-.5)*.012); far=(-3.9-(p.x+uAt.x))/min(l.x,-.05)-.12; if(dot(l,n)>0.&&dot(l,gn)>0.&&far>0.){ vec3 g=stained(p); pend=thr*pow(g,vec3(2.2))*uKeyCol*2.4; go=dot(g,vec3(1.))>.002; } }
-    else if(stage==2){ /* the key light: a ball of light somewhere out there */ vec3 c=normalize(uKeyAt-p), t=normalize(abs(c.y)<.9?cross(c,vec3(0,1,0)):cross(c,vec3(1,0,0))), w=cross(c,t); float R=sqrt(r.x)*uKeyR, a=6.2831853*r.y; vec3 to=uKeyAt+(t*cos(a)+w*sin(a))*R-p, k=uKeyAt-uMid; float L=length(to); l=to/L; far=L-uEps*2.; pend=thr*uKeyCol*(uNave>0.?.16:1.)*min(2.2,dot(k,k)/(L*L)); go=true; }
+    if(stage==0){ rad+=min(thr*em,vec3(b==0?40.:uCap)); if(b>=uBounce){ rad+=thr*(alb*uFill); break; } v=-d; s=p+gn*uEps; r=pair(b*2); pick1=rnd(); stage=uNave>0.||uDisco.w>0.?1:2; }
+    if(stage==1&&uDisco.w>0.){ /* the spots of the mirror ball */ float z0=p.z+uAt.y; vec3 c=vec3(-uAt.x,uDisco.x,floor(z0/uDisco.y+.5)*uDisco.y-uAt.y)-p; far=length(c)-uDisco.z*1.12; l=c/length(c); if(far>0.&&dot(l,n)>0.&&dot(l,gn)>0.){ vec3 g=spots(p); pend=thr*pow(g,vec3(1.6))*uGlow*2.6; go=dot(g,vec3(1.))>.002; } }
+    else if(stage==1){ /* the sun behind the stained glass */ l=normalize(uSun+(vec3(rnd(),rnd(),rnd())-.5)*.012); far=(-3.9-(p.x+uAt.x))/min(l.x,-.05)-.12; if(dot(l,n)>0.&&dot(l,gn)>0.&&far>0.){ vec3 g=stained(p); pend=thr*pow(g,vec3(2.2))*uKeyCol*2.4; go=dot(g,vec3(1.))>.002; } }
+    else if(stage==2){ /* the key light: a ball of light somewhere out there */ vec3 c=normalize(uKeyAt-p), t=normalize(abs(c.y)<.9?cross(c,vec3(0,1,0)):cross(c,vec3(1,0,0))), w=cross(c,t); float R=sqrt(r.x)*uKeyR, a=6.2831853*r.y; vec3 to=uKeyAt+(t*cos(a)+w*sin(a))*R-p, k=uKeyAt-uMid; float L=length(to); l=to/L; far=L-uEps*2.; pend=thr*uKeyCol*(uNave>0.||uDisco.w>0.?.16:1.)*min(2.2,dot(k,k)/(L*L)); go=true; }
     else if(stage==3){ if(uLamps>0){ /* one of the lamps, the near ones more often */ float sum=0.; int k=0; for(int i=0;i<uLamps;i++){ vec3 c=uLamp[i].xyz-p; float R=uLamp[i].w*uLamp[i].w, w=R/(dot(c,c)+R); sum+=w; if(rnd()*sum<w) k=i; } vec4 K=uLamp[k]; vec3 c=K.xyz-p; far=length(c)-K.w*1.7; l=normalize(c+(vec3(rnd(),rnd(),rnd())-.5)*K.w*.9); pend=thr*uLampCol*sum*3.; go=far>0.; } }
     else { /* and on to wherever the light may have come from */
       r=pair(b*2+1); float nv=max(dot(n,v),.02), f0=pow(1.-nv,5.); vec3 F=mix(vec3(.045*uGloss),alb,met); F+=(1.-F)*f0*(1.-rough)*min(1.,uGloss); float pS=mix(clamp(dot(F,vec3(.333))*2.,.06,.6),1.,met); vec3 t=normalize(abs(n.y)<.9?cross(n,vec3(0,1,0)):cross(n,vec3(1,0,0))), w=cross(n,t); float an=6.2831853*r.y;
@@ -115,7 +119,7 @@ export class Photo {
     const P = new Float32Array(this.cap * 9), S = new Uint32Array(this.cap * 8); stamp('view'); step(.15); const got = this.corners(go, P, S); this.count = got.n; if (!got.n) throw new Error('There is nothing in this picture to photograph.'); stamp('corners'); step(.35);
     const { f, X, Y } = this.cam(0), list = []; this.names = []; const mid = this.pts.length ? add([0, 0, 0], this.pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / this.pts.length) : add(c.eye, f, F); this.mid = mid;
     for (const k in FROM) for (const r of REACH) { const v = FROM[k], l = len(v), D = Math.max(F, .6) * r; list.push([0, 1, 2].map(i => mid[i] + (X[i] * v[0] + Y[i] * v[1] + f[i] * v[2]) / l * D)); this.names.push([k, r]); }
-    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.17.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
+    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.18.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
     if (!this.live) return this; if (gl.isContextLost()) throw new Error('The graphics card ran out of room. Try a smaller size.'); stamp('tree'); step(.8); this.reach = V2.reach; this.spots = list; this.lamps = got.lamps;
     const put = (A, per, i, f, t) => { const n = A.length / 4, hh = Math.ceil(n / WIDE), x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, i, WIDE, hh); const full = Math.floor(n / WIDE); if (full) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WIDE, full, f, t, A.subarray(0, full * WIDE * 4)); if (n > full * WIDE) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, full, n - full * WIDE, 1, f, t, A.subarray(full * WIDE * 4)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)); return x; };
     this.tN = put(V2.nodes, 4, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tT = put(V2.tris, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tS = put(V2.shade, 2, gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT); step(1); this.exp = 1; this.set(this.look || {}); return this;
@@ -191,7 +195,7 @@ export class Photo {
         gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y + s, w, k); gl.disable(gl.DEPTH_TEST); if (!i) gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); if (this.blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.viewport(x, y, this.tw, this.th); gl.useProgram(pR.p); K.pal(pR); K.uni(pR, { uPoly: this.st.poly, uFrac: 1 });
         K.bind(pR, 'uC', 1, this.g[0]); K.bind(pR, 'uN', 2, this.g[1]); K.bind(pR, 'uP', 3, this.g[2]); K.bind(pR, 'uNode', 4, this.tN); K.bind(pR, 'uTri', 5, this.tT); K.bind(pR, 'uShade', 6, this.tS); K.bind(pR, 'uBack', 7, this.k); K.bind(pR, 'uPrev', 8, from ? from.t : this.k); K.bind(pR, 'uAtl', 0, K.atl, true);
         gl.uniform4fv(pR.u.uLamp, new Float32Array(LAMPS * 4).map((_, j) => (this.near[j >> 2] || [0, 0, 0, 0])[j & 3])); gl.uniform1i(pR.u.uLamps, U.uLampCol[0] > .3 ? this.near.length : 0); gl.uniform1i(pR.u.uBounce, this.lean ? 3 : 4); gl.uniform1ui(pR.u.uTurn, i); gl.uniform2f(pR.u.uOff, x, y);
-        K.uni(pR, { ...U, uMid: this.mid, uEye: eye, uFwd: q.f, uX: q.X, uY: q.Y, uTan: Z.tn, uEps: Math.max(2e-4, this.F * 1.6e-4), uNF: [this.F, 0], uSun: Z.sun, uNave: Z.scene.nave || 0, uAt: Z.scene.at || [0, 0], uT2: Z.time, uExp: this.exp, uWas: from && i ? 1 : 0, uSoftBack: Math.max(0, Math.log2(1 + this.A / this.F / Z.tn * this.kh * .16)), uFull: [W, H], uLens: [q.sh[0] / (2 * Z.tn * W / H), q.sh[1] / (2 * Z.tn)], uFog: Z.scene.fog || [0, 0, 0, 0] }); K.tri(); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); s += k; yield k / H; } }
+        K.uni(pR, { ...U, uMid: this.mid, uEye: eye, uFwd: q.f, uX: q.X, uY: q.Y, uTan: Z.tn, uEps: Math.max(2e-4, this.F * 1.6e-4), uNF: [this.F, 0], uSun: Z.sun, uNave: Z.scene.nave || 0, uDisco: Z.scene.disco || [0, 1, 0, 0], uAt: Z.scene.at || [0, 0], uT2: Z.time, uExp: this.exp, uWas: from && i ? 1 : 0, uSoftBack: Math.max(0, Math.log2(1 + this.A / this.F / Z.tn * this.kh * .16)), uFull: [W, H], uLens: [q.sh[0] / (2 * Z.tn * W / H), q.sh[1] / (2 * Z.tn)], uFog: Z.scene.fog || [0, 0, 0, 0] }); K.tri(); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); s += k; yield k / H; } }
     this.n++; this.top = to;
   }
   /* works for about ms, and says how many samples there are */
