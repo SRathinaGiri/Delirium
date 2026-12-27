@@ -1,26 +1,26 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.16.0';
-import { buildParts } from './engine/parts.js?v=2.16.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.16.0';
-import { grow } from './engine/accrete.js?v=2.16.0';
-import { PALETTES } from './engine/palette.js?v=2.16.0';
-import { createRenderer } from './engine/render.js?v=2.16.0';
-import { faceRing } from './engine/faces.js?v=2.16.0';
-import { moments } from './engine/render.js?v=2.16.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.16.0';
-import { course } from './engine/path.js?v=2.16.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.16.0';
-import { Keys } from './ui/keys.js?v=2.16.0';
-import { Trip } from './engine/trip.js?v=2.16.0';
-import { Sea } from './engine/sea.js?v=2.16.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.16.0';
-import { Ear } from './engine/sound.js?v=2.16.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.16.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.16.0';
-import { Poster } from './ui/poster.js?v=2.16.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.16.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.17.0';
+import { buildParts } from './engine/parts.js?v=2.17.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.17.0';
+import { grow } from './engine/accrete.js?v=2.17.0';
+import { PALETTES } from './engine/palette.js?v=2.17.0';
+import { createRenderer } from './engine/render.js?v=2.17.0';
+import { faceRing } from './engine/faces.js?v=2.17.0';
+import { moments } from './engine/render.js?v=2.17.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.17.0';
+import { course } from './engine/path.js?v=2.17.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.17.0';
+import { Keys } from './ui/keys.js?v=2.17.0';
+import { Trip } from './engine/trip.js?v=2.17.0';
+import { Sea } from './engine/sea.js?v=2.17.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.17.0';
+import { Ear } from './engine/sound.js?v=2.17.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.17.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.17.0';
+import { Poster } from './ui/poster.js?v=2.17.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.17.0';
 
-const VERSION = '2.16.0', $ = id => document.getElementById(id);
+const VERSION = '2.17.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -40,6 +40,14 @@ function camera(aspect, cam1, fov1) {
   const at = [0, 1, 2].map(i => X[i] * cam.px + Y[i] * cam.py + (i === 1 ? .06 : 0));
   return { eye: at.map((v, i) => v + f[i] * dist), at, dist, fov, yaw: cam.yaw };
 }
+
+/* ── light mode ── on, off, or by itself where things run slowly or a video was too much. weary: that has happened here. Kept per
+   device, so never part of a link, a look or the Darkroom's picture */
+const LKEY = 'Delirium.lite', WKEY = 'Delirium.weary', FKEY = 'Delirium.film', memo = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } }, note = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* only for now */ } };
+let weary = !!memo(WKEY), tired = 0, down = +memo(FKEY + '.down', 0) || 0;
+function failed() { down = Math.min(3, down + 1); note(FKEY + '.down', String(down)); weary = true; note(WKEY, '1'); }
+const lite = () => !BARE && !photo && (S.lite === 'light' || S.lite === 'auto' && weary), lighter = q => lite() ? { ...q, echo: 0, doors: false, nest: Math.min(1, q.nest || 0) } : q;
+const fit = () => { if (!R) return; const l = lite(); R.light(l); R.shadowSize((small ? 2048 : 4096) >> (l ? 1 : 0)); if (!small) R.rough(l ? 1.9 : 1); dirty = true; };
 
 /* ── settings ── */
 const CKEY = 'Delirium.confirm';
@@ -104,7 +112,8 @@ const sections = [
     { id: 'motion', label: 'Set it in motion', value: false, norand: true, wide: true }, { id: 'autotour', label: 'Auto tour', run: () => tourOn() }, p('movers', 'Figures that move', .75, 0, 1, { norand: true, wide: true }), p('coilMove', 'Scrolls and snakes move', 1, 0, 1, { norand: true, wide: true }), p('speed', 'Speed', 1, .1, 4, { norand: true }), p('spin', 'Turntable', 0, -3, 3, { norand: true }), p('fov', 'Field of view', 24, 8, 70, { ...I, unit: '°', norand: true, wide: true }),
     { id: 'vfront', label: 'Front', run: () => view(0, .06) }, { id: 'vthree', label: 'Three-quarter', run: () => view(HOME.yaw, HOME.pitch) }, { id: 'vside', label: 'Side', run: () => view(Math.PI / 2, .08) }, { id: 'vback', label: 'Back', run: () => view(Math.PI, .08) },
     { id: 'res', label: 'Sharpness', value: small ? '1' : '1.5', options: [{ value: '0.75', label: 'Fast' }, { value: '1', label: 'Normal' }, { value: '1.5', label: 'High' }, { value: '2', label: 'Highest' }], norand: true, wide: true },
-    p('vlen', 'Video length', 8, 2, 60, { step: .1, unit: ' s', norand: true, wide: true }), { id: 'vfps', label: 'Frame rate', value: '30', options: [{ value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }], norand: true, wide: true }, { id: 'vturn', label: 'Video makes one full turn', value: true, norand: true, wide: true }] }
+    { id: 'lite', label: 'Light mode', value: memo(LKEY, 'auto'), options: [{ value: 'auto', label: 'Auto: when it runs slowly' }, { value: 'light', label: 'Light: faster, plainer' }, { value: 'full', label: 'Full: everything' }], norand: true, wide: true },
+    p('vlen', 'Video length', 8, 2, 60, { step: .1, unit: ' s', norand: true, wide: true }), { id: 'vfps', label: 'Frame rate', value: small ? '24' : '30', options: [{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }], norand: true, wide: true }, { id: 'vturn', label: 'Video makes one full turn', value: true, norand: true, wide: true }] }
 ];
 const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters']);
 const defs = ids => Object.fromEntries(sections.filter(s => ids.includes(s.id)).flatMap(s => s.params).filter(q => q.id && !q.run && !['confirm', 'host', 'seed', 'zup', 'mturn'].includes(q.id)).map(q => [q.id, q.value]));
@@ -236,7 +245,7 @@ async function savePicture() {
     const b = await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('the picture is too big for this browser')), 'image/png')); saveBlob(b, 'Delirium.png'); kit.toast('Saved ' + z.w + ' × ' + z.h + (again ? ', the size this device has room for' : '')); }
   catch (e) { kit.toast('Saving did not work: ' + e.message); }
 }
-const saveStrip = strip(['Save picture', savePicture], ['Save video', () => film('mp4', viewSize(1280))], ['Perfect loop', () => filmLoop('mp4', viewSize(1280))], ['Poster', () => makePoster()], ['Photo', () => makePhoto()], ['Copy link', () => shareLink()], ['Cancel']);
+const saveStrip = strip(['Save picture', savePicture], ['Save video', () => film('mp4', filmSize())], ['Perfect loop', () => filmLoop('mp4', filmSize())], ['Poster', () => makePoster()], ['Photo', () => makePhoto()], ['Copy link', () => shareLink()], ['Cancel']);
 const kindOf = p => (['hall', 'fair', 'deep'].includes(p) || city.own[p]) ? p : 'open', away = () => S.place !== 'stand', put = v => explicit(k => { k.setAll(v); })(kit);
 const goTo = place => put({ place, ...(place !== 'stand' ? { motion: true, morph: false, dive: false, nest: 0 } : {}) });
 const flip = (id, v) => () => put({ [id]: S[id] > 0 ? 0 : v, motion: true }), lens = v => () => put({ lens: S.lens === v ? 'none' : v, motion: true });
@@ -256,7 +265,7 @@ const tabs = [
     groups: () => [['', Object.entries(HOSTS).map(([key, h]) => ({ key, name: h.label, file: 'shape-' + key }))], ['', [{ key: 'mesh', name: 'Your 3D model', chip: true, on: () => S.host === 'mesh' }]]] },
   { key: 'colors', name: 'Colors', current: () => S.palette, pick: k => k === 'mono' ? put({ mono: !S.mono }) : k === 'fracpat' ? put({ fracpat: S.fracpat > .9 ? .35 : 1 }) : k === 'heaven' ? put({ bg: S.bg === 'fractal' ? 'cosmos' : 'fractal' }) : k === 'bleed' ? put({ mono: true, bleed: S.mono && S.bleed > 0 ? 0 : .5 }) : adopt({ palette: k }), groups: () => [['', Object.entries(PALETTES).map(([key, q]) => ({ key, name: q.name, live: true }))], ['Fractals', [{ key: 'fracpat', name: 'Fractals on everything', chip: true, on: () => S.fracpat > .9 }, { key: 'heaven', name: 'Fractal sky', chip: true, on: () => S.bg === 'fractal' }]], ['Pen and ink', [{ key: 'mono', name: 'Ink drawing', chip: true, on: () => S.mono }, { key: 'bleed', name: 'Color bleeds in', chip: true, on: () => S.mono && S.bleed > 0 }]]],
     shown: list => { const me = ++turn; for (const b of list.querySelectorAll('[data-key]')) if (b.querySelector('canvas')) sketch({ ...lookNow(), palette: b.dataset.key }, 240, 150, 10, () => me === turn && pic.panel.isOpen && pic.panel.tab === 'colors').then(q => { if (q) b.querySelector('canvas').getContext('2d').drawImage(q, 0, 0); }).catch(console.error); } },
-  { key: 'video', name: 'Video', pick: k => { if (/^\d+$/.test(k)) put({ vlen: +k }); else ({ edit: () => keys.open(), play: playPath, along: () => filmPath('mp4', viewSize(1280)), now: () => { stopPath(); film('mp4', viewSize(1280)); }, loop: () => filmLoop('mp4', viewSize(1280)) })[k](); },
+  { key: 'video', name: 'Video', pick: k => { if (/^\d+$/.test(k)) put({ vlen: +k }); else ({ edit: () => keys.open(), play: playPath, along: () => filmPath('mp4', filmSize()), now: () => { stopPath(); film('mp4', filmSize()); }, loop: () => filmLoop('mp4', filmSize()) })[k](); },
     groups: () => { const n = path.list.length, c = (key, name, on) => ({ key, name, chip: true, on: on || (() => false) }); return [['Your own camera move', [c('edit', n ? 'Edit keyframes (' + n + ')' : 'Make keyframes'), ...(n > 1 ? [c('play', 'Play it', () => !!play), c('along', 'Save it as a video')] : [])]],
       ['Length of the video', [8, 15, 30, 60].map(v => c(String(v), v + ' s', () => S.vlen === v))], ['Or film what is on the picture now', [c('now', 'Save from here'), c('loop', 'Save a perfect loop')]]]; } }
 ];
@@ -304,7 +313,7 @@ async function playPath() { if (rec) return; if (play) { stopPath(); return; } i
 async function filmPath(kind, o) { if (rec || !enough()) return; stopPath(); await settled(); return film(kind, o, wayNow()); }
 const off = v => { const n = viewNow(), p = path.list[path.sel]; return !!p && samePlace() && (p.v.length !== n.length || p.v.some((x, i) => Math.abs(x - n[i]) > 1e-3)); };
 const keys = new Keys(viewer, { list: () => path.list, sel: () => path.sel, secs, total: () => S.vlen, at: () => head !== null ? head : path.sel >= 0 && path.list.length > 1 ? wayNow().stops[path.sel] : null, playing: () => !!play, auto: () => !path.times, changed: off, canUndo: () => past.length > 0, stamp: () => stamp + '|' + S.vlen + '|' + solid(),
-  add: addView, pick: goView, update: updateView, remove: removeView, move: moveView, copy: copyView, time: timeView, even: () => { mark(); path.times = null; keep(); }, play: playPath, seek: seekPath, undo: undoView, clear: clearPath, save: () => filmPath('mp4', viewSize(1280)), open: on => { if (on) { pic.panel.close(); strips.forEach(x => { x.hidden = true; }); } else stopPath(); } });
+  add: addView, pick: goView, update: updateView, remove: removeView, move: moveView, copy: copyView, time: timeView, even: () => { mark(); path.times = null; keep(); }, play: playPath, seek: seekPath, undo: undoView, clear: clearPath, save: () => filmPath('mp4', filmSize()), open: on => { if (on) { pic.panel.close(); strips.forEach(x => { x.hidden = true; }); } else stopPath(); } });
 const keysBtn = Object.assign(document.createElement('button'), { type: 'button', title: 'Keyframes: make your own camera move', innerHTML: '<svg viewBox="0 0 20 20" class="sk-i" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.500 10h15M5 7l3 3-3 3-3-3zM15 7l3 3-3 3-3-3z"/></svg><span>Keyframes</span>', onclick: () => { keys.isOpen ? keys.close() : keys.open(); } });
 let turn = 0, photo = null;
 const pic = new OnPicture({
@@ -348,6 +357,7 @@ kit = SnickerKit.create({
     extra: [{ label: 'Record video (MP4)', icon: 'render', run: o => film('mp4', o) }, { label: 'Record video (WebM)', icon: 'render', run: o => film('webm', o) }, { label: 'Record a perfect loop (MP4)', icon: 'render', run: o => filmLoop('mp4', o) }, { label: 'Record a perfect loop (WebM)', icon: 'render', run: o => filmLoop('webm', o) }, { label: 'Record the keyframes (MP4)', icon: 'render', run: o => filmPath('mp4', o) }, { label: 'Record the keyframes (WebM)', icon: 'render', run: o => filmPath('webm', o) }, { label: 'Make a poster', icon: 'render', run: () => makePoster() }, { label: 'Make a photo in the Darkroom', icon: 'render', run: () => makePhoto() }, { label: 'Copy a link to this picture', icon: 'render', run: () => shareLink() }] },
   onChange(id, v) {
     dirty = true; if (id === 'place' || id === 'seed') stopPath(); if (id === 'place') arrive(v); if (id === 'trip') landed = '';
+    if (id === 'lite') { note(LKEY, v === 'auto' ? '' : v); if (v !== 'light') { weary = false; tired = down = 0; note(WKEY); note(FKEY + '.down'); } fit(); return; }
     if (id === 'confirm') { localStorage.setItem(CKEY, v ? '1' : '0'); if (!v) applyPending(); return; }
     if (id === 'host' && v === 'mesh' && !imported) { say('Load an OBJ or STL file to grow on', 5000); setTimeout(() => { if (kit.get('host') === 'mesh') { kit.set('host', host && host.id !== 'mesh' ? host.id : 'head'); kit.commit(); } fileIn.click(); }, 0); return; }
     if (!GROWS.has(id)) return; if ((id === 'zup' || id === 'mturn') && !imported) return;
@@ -377,12 +387,12 @@ viewer.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTrans
 
 /* ── picture ── */
 let onCard = '', R, T = null, ownSea = null, ownMask = null, parts = buildParts();
-function start() { ownSea = null; ownMask = null; city.b = null; city.job = null; city.run = null; dives = []; forms.clear(); R = createRenderer(gl, small); R.setParts(parts); R.shadowSize(small ? 2048 : 4096); T = null; n = 0; onCard = ''; needGrow = true; R.tiles.then(() => { dirty = true; }); }
+function start() { ownSea = null; ownMask = null; city.b = null; city.job = null; city.run = null; dives = []; forms.clear(); R = createRenderer(gl, small); R.setParts(parts); fit(); T = null; n = 0; onCard = ''; needGrow = true; R.tiles.then(() => { dirty = true; }); }
 start();
 /* the card can be taken away at any time. Mostly the browser gives it back by itself; if not, the page is opened again just as it was */
 let waiting = 0;
 cv.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); R = null; if (rec) rec.stop = true; cv.style.visibility = 'hidden'; say('Bringing the picture back…'); gone = true; clearTimeout(waiting);
+  e.preventDefault(); R = null; if (rec) rec.stop = rec.lost = true; cv.style.visibility = 'hidden'; say('Bringing the picture back…'); gone = true; clearTimeout(waiting);
   waiting = setTimeout(() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'ep-back', textContent: 'Bring it back', onclick: () => { try { sessionStorage.setItem(BKEY, JSON.stringify({ v: { ...kit.values, ...(S.host === 'mesh' ? { host: 'head' } : {}) }, cam: { ...cam }, p: trip.p, yaw: trip.yaw, pitch: trip.pitch })); } catch { /* starts afresh */ } location.reload(); } }); msg.textContent = 'This device ran out of room for graphics. '; msg.append(b); }, 9000);
 });
 cv.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); gone = false; cv.style.visibility = ''; say(''); start(); });
@@ -462,7 +472,7 @@ function knock(x, y) {
 }
 /* returns the settings and the camera to draw with. hpx: how tall the picture is */
 function moment(q, w, h, n, hq) {
-  q = tripped(q, time); const m = instant(q, w, h, n, hq); if (q.smear > 0 && !q.dive && !m.c.past) m.c.past = pastOf(q, m.c); return m;
+  q = lighter(tripped(q, time)); const m = instant(q, w, h, n, hq); if (q.smear > 0 && !q.dive && !m.c.past) m.c.past = pastOf(q, m.c); return m;
 }
 function instant(q, w, h, n, hq) {
   const aspect = w / h, b = S.beat * (ear.on ? 1 : 0), st = { ...q, pal: PALETTES[q.palette], voidc: q.ownBg ? q.bgc : null }; let c;
@@ -472,7 +482,7 @@ function instant(q, w, h, n, hq) {
   }
   if (q.dive) {
     const u = time / DIVE, k = Math.floor(u), s = u - k, A = diver(q, k), P = divePath(A, s, aspect, q.fov), B = diver(q, k + 1), C = diver(q, k + 2), at0 = d => divePath(d, 0, aspect, q.fov); c = P.cam; st.sides = 0; st.gaze = 0; c.beatT = beatT;
-    if (n === 0) { const H = Math.min(h, 1100), fit = P.at[2] * 1.5, r = fit > .55 ? 1 : fit > .26 ? .5 : fit > .13 ? .25 : .125, h1 = Math.max(48, Math.round(H * r)), m = q.motion ? 3 : 10; const c2 = at0(C); c2.cam.pxH = 200; const inner = R.well(1, Math.round(72 * aspect), 72, st, c2.cam, time, 3), b1 = at0(B); b1.cam.inner = { tex: inner, at: b1.at }; well0 = R.well(0, Math.round(h1 * aspect), h1, st, b1.cam, time, m); }
+    if (n === 0) { const H = Math.min(h, 1100), fit = P.at[2] * 1.5, r = fit > .55 ? 1 : fit > .26 ? .5 : fit > .13 ? .25 : .125, h1 = Math.max(48, Math.round(H * r)), m = lite() ? 1 : q.motion ? 3 : 10; const c2 = at0(C); c2.cam.pxH = 200; const inner = R.well(1, Math.round(72 * aspect), 72, st, c2.cam, time, 3), b1 = at0(B); b1.cam.inner = { tex: inner, at: b1.at }; well0 = R.well(0, Math.round(h1 * aspect), h1, st, b1.cam, time, m); }
     c.inner = { tex: well0, at: P.at }; return { st, c };
   }
   st.sides = q.base === 'auto' ? (HOSTS[q.host] && HOSTS[q.host].sides) || 0 : +q.base; c = camera(aspect, null, q.fov);
@@ -556,23 +566,32 @@ function regrow() {
   Object.assign(stats, { parts: world && world.count, tris: R.tris, folk: world && world.folk, actors: world && world.actors, ms: Math.round(performance.now() - t) }); dirty = true;
 }
 const hold = async fn => { while (busy) await new Promise(r => setTimeout(r, 40)); busy = true; try { return await fn(); } finally { busy = false; dirty = true; } };
-function shot(w, h, samples) { return hold(async () => { if (!R) throw new Error('The picture is not back yet'); await R.tiles; if (small) { if (T) { T.free(); T = null; } R.rough(1.7); } giveBack(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')); travel(0); const m = moment(S, w, h, 0, Math.min(16, samples)); try { return await R.still(w, h, m.st, m.c, time, samples, f => { if (f > 0 && w * h > 4e6) say('Rendering ' + Math.round(f * 100) + '%'); }, lensOf(S, time)); } finally { say(''); } }); }
+function shot(w, h, samples) { return hold(async () => { if (!R) throw new Error('The picture is not back yet'); await R.tiles; if (small) { if (T) { T.free(); T = null; } R.rough(1.7); } R.light(false); giveBack(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')); travel(0); const m = moment(S, w, h, 0, Math.min(16, samples)); try { return await R.still(w, h, m.st, m.c, time, samples, f => { if (f > 0 && w * h > 4e6) say('Rendering ' + Math.round(f * 100) + '%'); }, lensOf(S, time)); } finally { say(''); fit(); } }); }
 
 const TEMPO = { rooms: .62, library: .5, works: .55, paper: .6, nave: .6 };
 const NOROOM = 'This device ran out of room for the video. Try a smaller size.';
+/* how a video is drawn: the long side, looks per frame, frames a second. A phone starts further down the list, and further still
+   after one that was too much. There every look waits for the last, so the card never has more to do than while you watch */
+const FILMS = [[1280, 8, 60], [1280, 4, 30], [960, 3, 24], [720, 2, 24], [540, 2, 20]], filmAs = () => FILMS[Math.min(FILMS.length - 1, (small ? S.lite === 'full' ? 1 : 2 : lite() ? 1 : 0) + down)];
+const filmSize = () => { const L = filmAs()[0], z = viewSize(L); return L < 1280 ? { w: Math.round(z.w / 16) * 16, h: Math.round(z.h / 16) * 16, auto: true } : { ...z, auto: true }; };
+addEventListener('pagehide', () => { if (rec) note(FKEY); });
 async function film(kind, o, along, round) {
   if (rec) return; if (drift) tourOff(true); const fmt = pickFormat(kind); if (!fmt) { kit.toast('This browser cannot record ' + kind.toUpperCase()); return; }
-  const w = Math.min(3840, o.w) & ~1, h = Math.min(2160 * (o.h > o.w ? 2 : 1), o.h) & ~1, fps = +S.vfps, frames = Math.round(S.vlen * fps), yaw0 = cam.yaw, from = viewNow(), t0 = time, one = rec = { stop: false };
+  const w = Math.min(3840, o.w) & ~1, h = Math.min(2160 * (o.h > o.w ? 2 : 1), o.h) & ~1, [, looks, most] = filmAs(), pace = small || lite() || down > 0, fps = o.auto ? Math.min(most, +S.vfps) : +S.vfps, frames = Math.round(S.vlen * fps), yaw0 = cam.yaw, from = viewNow(), t0 = time, one = rec = { stop: false }; let again = false, wake = null;
+  try { navigator.wakeLock.request('screen').then(l => { if (rec === one) wake = l; else l.release(); }).catch(() => {}); } catch { /* the screen may go dark */ }
+  let beat = 0; note(FKEY, String(Date.now()));
   await hold(async () => {
-    giveBack(); if (T) { T.free(); T = null; } cv.width = w; cv.height = h; cv.classList.add('rec'); stopBtn.hidden = false; const Q = R.targets(w, h); let L = null;
+    if (small) R.rough(lite() ? 2.1 : 1.7); giveBack(); if (T) { T.free(); T = null; } cv.width = w; cv.height = h; cv.classList.add('rec'); stopBtn.hidden = false; const Q = R.targets(w, h), rest = async () => { if (pace && R) await R.caughtUp(); if (one.lost || !R) throw new Error(NOROOM); }; let L = null;
     try {
       if (round) { if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); L = laps(frames, fps); }
-      const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, onProgress: (i, m) => { stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
-        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? 4 : 8, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, w, h, 0, K); for (; k < to; k++) R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); } R.present(Q, M, w, h, null, P); if (small) await R.caughtUp(); if (!R) throw new Error(NOROOM); return; } if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; time = t0 + (S.motion ? i / fps * S.speed : 0); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); const K = kind === 'webm' ? 3 : 8, { st, c } = moment(S, w, h, 0, K); for (let k = 0; k < K; k++) R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); R.present(Q, K, w, h, null, lensOf(S, time)); if (small) await R.caughtUp(); if (!R) throw new Error(NOROOM); } });
+      const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, queue: pace ? 2 : 8, onProgress: (i, m) => { if (Date.now() - beat > 1000) { beat = Date.now(); note(FKEY, String(beat)); } stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
+        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? Math.min(4, looks) : looks, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, w, h, 0, K); for (; k < to; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } } R.present(Q, M, w, h, null, P); await rest(); return; } if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; time = t0 + (S.motion ? i / fps * S.speed : 0); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); const K = kind === 'webm' ? Math.min(3, looks) : looks, { st, c } = moment(S, w, h, 0, K); for (let k = 0; k < K; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } R.present(Q, K, w, h, null, lensOf(S, time)); await rest(); } });
+      if (one.lost || !R) throw new Error(NOROOM);
       saveBlob(blob, 'Delirium.' + fmt.ext); kit.toast(one.stop ? 'Stopped: saved what was recorded' : 'Video saved' + (blob.lateFrames ? ' (it may play slowly: try MP4 or a smaller size)' : ''));
-    } catch (e) { kit.toast(e.message || 'Recording did not work'); }
-    finally { Q.free(); if (L) L.go(0); if (along) look1(from); cam.yaw = yaw0; time = t0; rec = null; stopBtn.hidden = true; stopBtn.textContent = 'Stop'; cv.classList.remove('rec'); resize(); }
+    } catch (e) { if (one.lost || !R || gl.isContextLost()) { failed(); again = !!o.auto && down < 3; } if (!again) kit.toast(e.message || 'Recording did not work'); }
+    finally { note(FKEY); if (wake) wake.release().catch(() => {}); Q.free(); if (L) L.go(0); if (along) look1(from); cam.yaw = yaw0; time = t0; rec = null; stopBtn.hidden = true; stopBtn.textContent = 'Stop'; cv.classList.remove('rec'); resize(); }
   });
+  if (again) { kit.toast('That was too much for this device. Trying a lighter video…'); if (await back()) return film(kind, filmSize(), along, round); kit.toast(NOROOM); }
 }
 
 /* ── a perfect loop ── the clip runs a little longer than it is, and while it begins, what comes after its end fades out.
@@ -602,7 +621,7 @@ function tourStep(dt) {
 document.addEventListener('pointerdown', () => tourOff(), true); document.addEventListener('keydown', e => { if (drift && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { e.stopPropagation(); e.preventDefault(); tourOff(); } }, true);
 
 /* ── a link that opens this very picture. It opens at rest: Play goes on from there ── */
-const PIC = usable(sections.flatMap(s => s.params), new Set(['confirm', 'res', 'vlen', 'vfps', 'vturn', 'zup', 'mturn', 'motion'])), r6 = v => +v.toFixed(6);
+const PIC = usable(sections.flatMap(s => s.params), new Set(['confirm', 'res', 'lite', 'vlen', 'vfps', 'vturn', 'zup', 'mturn', 'motion'])), r6 = v => +v.toFixed(6);
 function linkNow() {
   const c = { t: r6(time), w: r6(city.turned) }; if (S.place === 'deep') { c.d = viewNow(); c.s = r6(trip.s); } else if (away()) { Object.assign(c, { p: trip.p.map(r6), y: r6(trip.yaw), q: r6(trip.pitch), ly: r6(trip.ly), lp: r6(trip.lp), s: r6(trip.s), b: r6(trip.bank), l: r6(trip.lift || 0), i: r6(trip.bob) }); if (S.place === 'rooms' && S.trip === 'walk') c.g = city.own.rooms.turn.flat().map(r6); } else c.m = [cam.yaw, cam.pitch, Math.log(cam.zoom), cam.px, cam.py].map(r6);
   return location.origin + location.pathname + '#p=' + pack(PIC, { ...S, ...(S.host === 'mesh' ? { host: 'head' } : {}) }, c);
@@ -635,7 +654,7 @@ const poster = new Poster(viewer, {
 async function makePoster() { if (rec || poster.isOpen) return; if (drift) tourOff(true); stopPath(); pic.panel.close(); keys.close(); poster.open(); }
 
 /* ── the loop: draw while something changes, then gather, then rest ── */
-let bw = 0, bh = 0, last = 0, avg = 16, burst = 1, ease = 1; const GATHER = small ? 24 : 56; let easeM = .8, resting = false;      // easeM: how sharp a phone draws while things move
+let bw = 0, bh = 0, last = 0, avg = 16, burst = 1, ease = 1; const GATHER = small ? 24 : 56, SLOW = 45; let easeM = .8, resting = false;      // easeM: how sharp a phone draws while things move
 function resize() { const b = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); bw = Math.max(2, Math.round(b.width * d)); bh = Math.max(2, Math.round(b.height * d)); if (!rec && !photo && (cv.width !== bw || cv.height !== bh)) { cv.width = bw; cv.height = bh; } dirty = true; }
 new ResizeObserver(resize).observe(cv); resize();
 function view(yaw, pitch) { const d = ((yaw - cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; glide = { t: 0, a: { ...cam }, b: { yaw: cam.yaw + d, pitch, zoom: 1, px: 0, py: 0 } }; }
@@ -649,8 +668,10 @@ function tick(now) {
   if (small) {
     burst = 1; if (dirty) resting = false; else if (n > 2) resting = true;
     if (!resting && n < 3 && dirty) { if (avg > 30) easeM = Math.max(.5, easeM - .03); else if (avg < 20) easeM = Math.min(1, easeM + .004); }
-    ease = resting ? 1 : easeM; R.rough(resting ? 1.7 : 1.7 + (1 - easeM) * 1.4);
-  }
+    ease = resting ? 1 : lite() ? Math.min(.65, easeM) : easeM; R.rough((resting ? 1.7 : 1.7 + (1 - easeM) * 1.4) + (lite() ? .4 : 0));
+  } else if (lite()) { burst = 1; if (dirty) ease = Math.min(ease, .7); }
+  /* as light as it goes, and still slow for a while: then it is this device */
+  if (S.lite === 'auto' && !weary && !BARE && moving) { tired = Math.max(0, tired + (avg > SLOW && (small ? easeM <= .5 : burst <= 1) ? dt : -dt)); if (tired > 4) { weary = true; note(WKEY, '1'); fit(); kit.toast('Light mode is on, because this runs slowly here. You can change it under View & motion.'); } }
   if (dirty) { n = 0; dirty = false; } if (n >= GATHER) return;
   const q = Math.min(+S.res * (Math.round(ease * 8) / 8), 4096 / Math.max(bw, bh)), w = Math.round(bw * q), h = Math.round(bh * q);
   if (!T || T.w !== w || T.h !== h) { if (T) T.free(); T = R.targets(w, h); n = 0; }
@@ -686,11 +707,13 @@ cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect(); 
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.16.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
-    try { await R.tiles; if (T) { T.free(); T = null; } giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); }; photo = p; await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } done(); no(e); return; }
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.17.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+    try { await R.tiles; if (T) { T.free(); T = null; } giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); fit(); }; photo = p; fit(); await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } fit(); done(); no(e); return; }
     await over; }); }); return ready;
 }
-window.delirium = { openPhoto, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
+window.delirium = { openPhoto, get lite() { return lite(); }, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
 if (stash && stash.v) { try { explicit(k => k.setAll(stash.v))(kit); Object.assign(cam, stash.cam); if (away() && stash.p) { trip.enter(kindOf(S.place)); trip.p = stash.p; trip.yaw = stash.yaw; trip.pitch = stash.pitch; landed = S.place + S.seed + S.trip; } } catch (e) { console.warn(e); } }
 if (!BARE) { addEventListener('hashchange', openLink); openLink(); }
 requestAnimationFrame(tick);
+/* a video had begun, and the page never got to say that it was over. If another tab is still at it, its mark moves on */
+if (!BARE) { const was = memo(FKEY); if (was) setTimeout(() => { if (rec || memo(FKEY) !== was) return; note(FKEY); failed(); fit(); kit.toast('The last video was too much for this device. The next one will be lighter.'); }, 3500); }

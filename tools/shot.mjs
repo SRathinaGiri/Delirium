@@ -14,6 +14,8 @@ export async function open(o = {}) {
   const send = (method, params = {}) => new Promise((a, b) => { wait.set(++id, [a, b]); ws.send(JSON.stringify({ id, method, params })); });
   const js = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: o.w || 1440, height: o.h || 900, deviceScaleFactor: 1, mobile: !!o.mobile }); if (o.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  /* a busy computer is not a weak one: light mode only where a test asks for it */
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{if(!localStorage.getItem('Delirium.lite')&&${!o.auto})localStorage.setItem('Delirium.lite','full')}catch(e){}` });
   if (o.init) await send('Page.addScriptToEvaluateOnNewDocument', { source: o.init });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/${o.path || ''}` });
   for (let i = 0; i < 150 && !o.path; i++) { if (await js('!!(window.delirium && delirium.stats.parts)')) break; if (errors.length) break; await new Promise(r => setTimeout(r, 100)); }
