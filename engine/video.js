@@ -24,7 +24,7 @@
    keep up rather than silently handing back a stretched clip.
    ═════════════════════════════════════════════════════════════════════════ */
 
-import { muxMp4 } from './mp4.js?v=2.16.0';
+import { muxMp4 } from './mp4.js?v=2.17.0';
 
 /* Tried in order; the first the encoder accepts at this size wins. The level
    suffix caps resolution and rate, so high levels come first and 4K falls
@@ -77,7 +77,9 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 /** First AVC codec string the encoder will accept at this size. */
 async function pickAvc(width, height, bitrate, fps) {
-  for (const codec of AVC_CODECS) {
+  /* a small video asks for no more than it needs: some phones set aside room for the largest the level allows */
+  const plain = width * height <= 1280 * 720 && fps <= 30 ? ['avc1.64001F'] : [];
+  for (const codec of [...plain, ...AVC_CODECS]) {
     const config = {
       codec, width, height, bitrate, framerate: fps,
       avc: { format: 'avc' }        /* AVCC length-prefixed, what MP4 wants */
@@ -92,7 +94,7 @@ async function pickAvc(width, height, bitrate, fps) {
 
 /* ── MP4 via WebCodecs — exact timing at any render speed ───────────────── */
 async function recordMp4(o) {
-  const { canvas, bitrate, frames, fps, onFrame, onProgress, cancel } = o;
+  const { canvas, bitrate, frames, fps, onFrame, onProgress, cancel, queue = 8 } = o;
   const width = canvas.width, height = canvas.height;
 
   const config = await pickAvc(width, height, bitrate, fps);
@@ -127,7 +129,7 @@ async function recordMp4(o) {
       enc.encode(vf, { keyFrame: i % gop === 0 });
       vf.close();
       /* let the encoder drain so a long clip does not pile up in memory */
-      while (enc.encodeQueueSize > 8) await tick();
+      while (enc.encodeQueueSize > queue) await tick();
       if (onProgress) onProgress(i + 1, frames);
       await tick();
     }

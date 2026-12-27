@@ -5,10 +5,10 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.16.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.16.0';
-import { rgb } from './palette.js?v=2.16.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.16.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.17.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.17.0';
+import { rgb } from './palette.js?v=2.17.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.17.0';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -528,7 +528,7 @@ export function createRenderer(gl, lean) {
     gl.bindBuffer(gl.ARRAY_BUFFER, e.vao.k); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D);
   }
   /* px: how many pixels one unit covers at distance 1. near: distance to the eye */
-  let plain1 = lean ? 1.7 : 1;            // how soon the plainer copies step in: a phone's pixels are small
+  let light = false, plain1 = lean ? 1.7 : 1;            // how soon the plainer copies step in: a phone's pixels are small
   const drawItem = (P, it, px, shadow, small) => {
     const L = it.scale || 1, D = it.dist ? lean ? Math.max((it.close || 1.1) * L, it.dist) : it.dist : it.lod || 0, thin = it.even || it.lod ? 0 : D, see = it.see == null ? it.dist || 0 : it.see;          // even: no thinner with distance than its size on the picture asks for
     for (const d of it.W.draws) {
@@ -562,7 +562,7 @@ export function createRenderer(gl, lean) {
     const Vm = look(cam.eye, f, X, Y), VP = mmul(Pm, Vm), past = new Float32Array(160), smear = cam.past ? 1 : 0, rate = S.ringMove == null ? 1 : S.ringMove;
     if (smear) cam.past.forEach((c, i) => { const f = norm(sub(c.at, c.eye)), X = norm(cross(f, c.up || [0, 1, 0])); past.set(mmul(Pm, look(c.eye, f, X, cross(X, f))), i * 16); });
     /* on a phone one object, too, is drawn no finer than its pixels show */
-    if (lean && !city) for (const it of items) if (!it.dist) it.lod = Math.max(.3, d - 1.3) ;
+    if ((lean || light) && !city) for (const it of items) if (!it.dist) it.lod = Math.max(.3, d - 1.3) ;
     const mats = new Map(); for (const W of seen) mats.set(W, groupMats(W.rings, time * rate));
     /* the sun wanders a little from frame to frame: a soft shadow once gathered */
     const az = S.sunA * Math.PI / 180 + (S.sunCam && !city ? cam.yaw : 0), el = S.sunE * Math.PI / 180; let sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; if (scene.light) sun = norm(scene.light);
@@ -572,12 +572,12 @@ export function createRenderer(gl, lean) {
     const common = P => { gl.uniform3fv(P.u.uPal, palF); uni(P, { uPoly: S.poly, uFrac: woven ? S.fracpat || 0 : 0 }); };
     const px = (cam.pxH || H) / (2 * tn), warp = [S.melt || 0, (S.breathe || 0) + (cam.beat || 0) * .9, time];
     const each = (P, list, small) => { uni(P, { uEcho: [0, 1, 0, 0], uBall: P === pD ? 0 : scene.ball || 0, uRing2: [0, 0], uSea: sea, uT: time, uWarp: warp, uGrow: grown, uMorph: morph, uBend: P === pD ? [0, 0] : bend, uHall: hl ? [hl.twist, hl.mid, hl.amp, 1] : [0, 0, 0, 0], uWind: hl ? [hl.px, hl.py] : [0, 0] }); let G = null, rung; for (const it of list) { if (it.W !== G) { G = it.W; gl.uniformMatrix4fv(P.u.uG, false, mats.get(G)); } gl.uniformMatrix4fv(P.u.uM, false, it.M); if (it.ring !== rung) { rung = it.ring; uni(P, rung ? { uRing: rung.a, uRing2: rung.b } : { uRing2: [0, 0] }); } if (P.u.uTint) gl.uniform1ui(P.u.uTint, it.tint || 0); if (P.u.uGate) gl.uniform1f(P.u.uGate, it.gate || 0); drawItem(P, it, px, P === pD, small); } }; drawn = 0;
-    const shade = rgb(pal.cols[0]).map(v => (.50 + v * .55) * (city ? 1.32 : 1)), least = city ? S.fine || 1.6 : lean ? .7 : 0;
+    const shade = rgb(pal.cols[0]).map(v => (.50 + v * .55) * (city ? 1.32 : 1)), least = (city ? S.fine || 1.6 : lean ? .7 : light ? .5 : 0) * (light ? 1.7 : 1);      // light: the smallest parts stay away
     const surface = P => uni(P, { uLamp: scene.lamps || [0, 1, 0, 0], uLampX: scene.shift || 0, uT: time, uTile: S.tile, uEye: cam.eye, uSun: sun, uShade: shade, uGlowC: glow, uFlat: S.flat, uSheen: S.sheen, uRelief: S.relief, uPatch: S.patch, uHostTile: S.hostTile, uKey: S.key, uLive: S.living || 0, uLiveT: time + (cam.beatT || 0), uShB: R / 2.75, uPort: cam.port || [0, 0, 0, 0], uClip: cam.clip || [0, 0, 0, -99], uStreet: scene.street || [0, 0, 0, 0], uAt: scene.at || [0, 0], uNave: scene.nave || 0, uNight: night, uSeaF: sea, uMono: S.mono ? 1 : 0, uBleed: S.bleed || 0, uT2: time });
     /* photo.js draws the same things in its own way */
     if (win.alt) { win.alt({ each, common, surface, items, least, scene, time, VP, sun, night, sea, voidc, glow, pal, near, far, tn, sink: f => { sink = f; } }); return; }
     /* shadow. A phone keeps it for three frames, as long as nothing but time and the camera has moved */
-    const sk = lean && !city && !scene.near && !morph && grown === 1 ? [T.w, T.h, SM, S.sunA, S.sunE, S.sunCam ? cam.yaw : 0, S.soft, Math.round(S.melt * 9), Math.round(S.breathe * 9), sea, S.ringMove, S.movers, items.length].join() : ''; if (!sk || sk !== shKey || shOf !== items[0].W || ++shAge > 2) {
+    const sk = (lean || light) && !city && !scene.near && !morph && grown === 1 ? [T.w, T.h, SM, S.sunA, S.sunE, S.sunCam ? cam.yaw : 0, S.soft, Math.round(S.melt * 9), Math.round(S.breathe * 9), sea, S.ringMove, S.movers, items.length].join() : ''; if (!sk || sk !== shKey || shOf !== items[0].W || ++shAge > 2) {
     shKey = sk; shOf = items[0].W; shAge = 0; shVP = SVP; gl.bindFramebuffer(gl.FRAMEBUFFER, sF); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(pD.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.uniformMatrix4fv(pD.u.uVP, false, SVP); gl.uniform1i(pD.u.uPass, 0); each(pD, grown < .6 ? items.map(q => ({ ...q, hide: true })) : !city ? items.filter(q => !q.bright) : city ? items.filter(q => q.sun).map(q => ({ ...q, see: q.dist, dist: q.even ? q.dist * 1.5 : Math.max(q.dist * 1.5, 5) })) : items, lean ? city ? 6 : 1.2 : 3.2); gl.disable(gl.POLYGON_OFFSET_FILL); }
     /* scene */
@@ -675,7 +675,7 @@ export function createRenderer(gl, lean) {
     return cv;
   }
   const bench = { prog, tex, fbo, uni, bind, tri, atl, pal: P => { if (palF) gl.uniform3fv(P.u.uPal, palF); } };
-  return { bench, tiles, get woven() { return woven; }, caughtUp, mark, idle, rough(v) { plain1 = v; }, setParts, setWorld, upload, morphTo, well, peek, shadowSize, targets, frame, present, still, f16, get solo() { return solo; }, get tris() { return tris; }, get drawn() { return drawn; }, tally(on) { const t = tally; tally = on ? {} : null; return t; } };
+  return { bench, tiles, get woven() { return woven; }, caughtUp, mark, idle, rough(v) { plain1 = v; }, light(v) { light = v; }, setParts, setWorld, upload, morphTo, well, peek, shadowSize, targets, frame, present, still, f16, get solo() { return solo; }, get tris() { return tris; }, get drawn() { return drawn; }, tally(on) { const t = tally; tally = on ? {} : null; return t; } };
 }
 const EYE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const mul3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
