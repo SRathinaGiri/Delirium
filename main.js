@@ -1,26 +1,27 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.18.0';
-import { buildParts } from './engine/parts.js?v=2.18.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.18.0';
-import { grow } from './engine/accrete.js?v=2.18.0';
-import { PALETTES } from './engine/palette.js?v=2.18.0';
-import { createRenderer } from './engine/render.js?v=2.18.0';
-import { faceRing } from './engine/faces.js?v=2.18.0';
-import { moments } from './engine/render.js?v=2.18.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.18.0';
-import { course } from './engine/path.js?v=2.18.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.18.0';
-import { Keys } from './ui/keys.js?v=2.18.0';
-import { Trip } from './engine/trip.js?v=2.18.0';
-import { Sea } from './engine/sea.js?v=2.18.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.18.0';
-import { Ear } from './engine/sound.js?v=2.18.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.18.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.18.0';
-import { Poster } from './ui/poster.js?v=2.18.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.18.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.19.0';
+import { buildParts } from './engine/parts.js?v=2.19.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.19.0';
+import { grow } from './engine/accrete.js?v=2.19.0';
+import { PALETTES } from './engine/palette.js?v=2.19.0';
+import { createRenderer } from './engine/render.js?v=2.19.0';
+import { faceRing } from './engine/faces.js?v=2.19.0';
+import { moments } from './engine/render.js?v=2.19.0';
+import { tapeOf } from './engine/tape.js?v=2.19.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.19.0';
+import { course } from './engine/path.js?v=2.19.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.19.0';
+import { Keys } from './ui/keys.js?v=2.19.0';
+import { Trip } from './engine/trip.js?v=2.19.0';
+import { Sea } from './engine/sea.js?v=2.19.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.19.0';
+import { Ear } from './engine/sound.js?v=2.19.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.19.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.19.0';
+import { Poster } from './ui/poster.js?v=2.19.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.19.0';
 
-const VERSION = '2.18.0', $ = id => document.getElementById(id);
+const VERSION = '2.19.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -578,31 +579,36 @@ const NOROOM = 'This device ran out of room for the video. Try a smaller size.';
 const FILMS = [[1280, 8, 60], [1280, 4, 30], [960, 3, 24], [720, 2, 24], [540, 2, 20]], filmAs = () => FILMS[Math.min(FILMS.length - 1, (small ? S.lite === 'full' ? 1 : 2 : lite() ? 1 : 0) + down)];
 const filmSize = () => { const L = filmAs()[0], z = viewSize(L); return L < 1280 ? { w: Math.round(z.w / 16) * 16, h: Math.round(z.h / 16) * 16, auto: true } : { ...z, auto: true }; };
 addEventListener('pagehide', () => { if (rec) note(FKEY); });
+/* time goes on, faster where the music is full */
+function onward(dt) { time += dt * S.speed * (1 + ear.mid * .7 * S.beat); beatT += dt * (ear.mid * 2.5 + ear.hit * 3) * S.beat; }
 async function film(kind, o, along, round) {
   if (rec) return; if (drift) tourOff(true); const fmt = pickFormat(kind); if (!fmt) { kit.toast('This browser cannot record ' + kind.toUpperCase()); return; }
-  const w = Math.min(3840, o.w) & ~1, h = Math.min(2160 * (o.h > o.w ? 2 : 1), o.h) & ~1, [, looks, most] = filmAs(), pace = small || lite() || down > 0, fps = o.auto ? Math.min(most, +S.vfps) : +S.vfps, frames = Math.round(S.vlen * fps), yaw0 = cam.yaw, from = viewNow(), t0 = time, one = rec = { stop: false }; let again = false, wake = null;
+  const w = Math.min(3840, o.w) & ~1, h = Math.min(2160 * (o.h > o.w ? 2 : 1), o.h) & ~1, [, looks, most] = filmAs(), pace = small || lite() || down > 0, fps = o.auto ? Math.min(most, +S.vfps) : +S.vfps, frames = Math.round(S.vlen * fps), yaw0 = cam.yaw, from = viewNow(), t0 = time, b0 = beatT, tune = ear.kind === 'file' && ear.on ? ear.audio : null, one = rec = { stop: false }; let again = false, wake = null, tape = null, why = '';
   try { navigator.wakeLock.request('screen').then(l => { if (rec === one) wake = l; else l.release(); }).catch(() => {}); } catch { /* the screen may go dark */ }
   let beat = 0; note(FKEY, String(Date.now()));
   await hold(async () => {
+    /* the song goes in from where it is now, and waits until the video is done: that is drawn slower or faster than it plays */
+    if (tune) { tune.pause(); stopBtn.hidden = false; stopBtn.textContent = 'Reading the song…'; try { tape = await tapeOf(ear.song, tune.currentTime, tune.duration, frames / fps + (round ? 3 : .5), small ? 480 : 720); kit.toast('Your song goes into the video. It is quiet here until that is saved'); } catch (e) { why = '. ' + e.message; } } else if (ear.kind === 'mic') why = '. It cannot listen to the room: for music in it, play a song from a file'; ear.cue(tape); if (!R) { ear.cue(null); if (tune && ear.audio === tune) tune.play().catch(() => {}); note(FKEY); if (wake) wake.release().catch(() => {}); stopBtn.hidden = true; stopBtn.textContent = 'Stop'; rec = null; kit.toast(NOROOM); return; }
     if (small) R.rough(lite() ? 2.1 : 1.7); giveBack(); if (T) { T.free(); T = null; } cv.width = w; cv.height = h; cv.classList.add('rec'); stopBtn.hidden = false; const Q = R.targets(w, h), rest = async () => { if (pace && R) await R.caughtUp(); if (one.lost || !R) throw new Error(NOROOM); }; let L = null;
     try {
-      if (round) { if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); L = laps(frames, fps); }
-      const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, queue: pace ? 2 : 8, onProgress: (i, m) => { if (Date.now() - beat > 1000) { beat = Date.now(); note(FKEY, String(beat)); } stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
-        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? Math.min(4, looks) : looks, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, w, h, 0, K); for (; k < to; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } } R.present(Q, M, w, h, null, P); await rest(); return; } if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; time = t0 + (S.motion ? i / fps * S.speed : 0); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); const K = kind === 'webm' ? Math.min(3, looks) : looks, { st, c } = moment(S, w, h, 0, K); for (let k = 0; k < K; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } R.present(Q, K, w, h, null, lensOf(S, time)); await rest(); } });
+      if (round) { if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); L = laps(frames, fps, !!tape); }
+      const step = i => { if (L) return; if (i && tape) ear.hear(1 / fps); if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; if (i && S.motion) onward(1 / fps); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); };
+      const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, ctx: ear.ctx, sound: tape && ((secs, whole) => tape.sound(secs, L && whole ? L.fade / fps : 0)), onSkip: step, queue: pace ? 2 : 8, onProgress: (i, m) => { if (Date.now() - beat > 1000) { beat = Date.now(); note(FKEY, String(beat)); } stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
+        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? Math.min(4, looks) : looks, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, w, h, 0, K); for (; k < to; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } } R.present(Q, M, w, h, null, P); await rest(); return; } step(i); const K = kind === 'webm' ? Math.min(3, looks) : looks, { st, c } = moment(S, w, h, 0, K); for (let k = 0; k < K; k++) { R.frame(Q, k, st, c, time, { W: w, H: h, x: 0, y: 0 }); await rest(); } R.present(Q, K, w, h, null, lensOf(S, time)); await rest(); } });
       if (one.lost || !R) throw new Error(NOROOM);
-      saveBlob(blob, 'Delirium.' + fmt.ext); kit.toast(one.stop ? 'Stopped: saved what was recorded' : 'Video saved' + (blob.lateFrames ? ' (it may play slowly: try MP4 or a smaller size)' : ''));
+      saveBlob(blob, 'Delirium.' + fmt.ext); kit.toast(one.stop ? 'Stopped: saved what was recorded' : 'Video saved' + (blob.lateFrames ? ' (it may play slowly: try MP4 or a smaller size)' : '') + (blob.mute ? ' without sound: this browser cannot save it' : tape ? ' with your song' : why));
     } catch (e) { if (one.lost || !R || gl.isContextLost()) { failed(); again = !!o.auto && down < 3; } if (!again) kit.toast(e.message || 'Recording did not work'); }
-    finally { note(FKEY); if (wake) wake.release().catch(() => {}); Q.free(); if (L) L.go(0); if (along) look1(from); cam.yaw = yaw0; time = t0; rec = null; stopBtn.hidden = true; stopBtn.textContent = 'Stop'; cv.classList.remove('rec'); resize(); }
+    finally { ear.cue(null); if (tune && ear.audio === tune) tune.play().catch(() => {}); beatT = b0; note(FKEY); if (wake) wake.release().catch(() => {}); Q.free(); if (L) L.go(0); if (along) look1(from); cam.yaw = yaw0; time = t0; rec = null; stopBtn.hidden = true; stopBtn.textContent = 'Stop'; cv.classList.remove('rec'); resize(); }
   });
   if (again) { kit.toast('That was too much for this device. Trying a lighter video…'); if (await back()) return film(kind, filmSize(), along, round); kit.toast(NOROOM); }
 }
 
 /* ── a perfect loop ── the clip runs a little longer than it is, and while it begins, what comes after its end fades out.
    So the last frame is followed by the first as by any other. Where nothing but the turntable moves, there is nothing to fade */
-function laps(frames, fps) {
-  const still = !S.motion && !(S.trip !== 'glide' && away()), fade = still ? 0 : Math.round(Math.min(2.4, S.vlen * .3) * fps), L = [], t0 = time, yaw0 = cam.yaw, turn = S.vturn && !S.dive ? Math.PI * 2 : 0, deep = S.place === 'deep', now = () => deep ? { v: viewNow() } : { p: trip.p.slice(), yaw: trip.yaw, pitch: trip.pitch, bank: trip.bank, ride: trip.ride, lift: trip.lift, bob: trip.bob, s: trip.s, ly: trip.ly, lp: trip.lp };
-  for (let j = 0; j < frames + fade; j++) { time = t0 + (S.motion ? j / fps * S.speed : 0); if (j) travel(1 / fps); remember(j ? 1 / fps : 0); L.push({ time, clock, turned: city.turned, ...(away() ? now() : { cy: yaw0 + turn * j / frames }), trail: S.smear > 0 || S.dial > 0 ? (deep ? city.deep.trail : trail).map(e => ({ ...e })) : null }); }
-  return { fade, go(j) { const { time: t, clock: c, turned, cy, v, trail: e, ...q } = L[j]; time = t; clock = c; city.turned = turned; if (cy != null) cam.yaw = cy; else if (v) look1(v); else Object.assign(trip, q); if (e) { const T = deep ? city.deep.trail : trail; T.length = 0; T.push(...e); } } };
+function laps(frames, fps, song) {
+  const still = !song && !S.motion && !(S.trip !== 'glide' && away()), fade = still ? 0 : Math.round(Math.min(2.4, S.vlen * .3) * fps), L = [], t0 = time, yaw0 = cam.yaw, turn = S.vturn && !S.dive ? Math.PI * 2 : 0, deep = S.place === 'deep', now = () => deep ? { v: viewNow() } : { p: trip.p.slice(), yaw: trip.yaw, pitch: trip.pitch, bank: trip.bank, ride: trip.ride, lift: trip.lift, bob: trip.bob, s: trip.s, ly: trip.ly, lp: trip.lp };
+  for (let j = 0; j < frames + fade; j++) { if (j && song) ear.hear(1 / fps); if (j && S.motion) onward(1 / fps); if (j) travel(1 / fps); remember(j ? 1 / fps : 0); L.push({ time, clock, beatT, heard: [ear.low, ear.mid, ear.high, ear.hit], turned: city.turned, ...(away() ? now() : { cy: yaw0 + turn * j / frames }), trail: S.smear > 0 || S.dial > 0 ? (deep ? city.deep.trail : trail).map(e => ({ ...e })) : null }); }
+  return { fade, go(j) { const { time: t, clock: c, beatT: b, heard, turned, cy, v, trail: e, ...q } = L[j]; time = t; beatT = b; [ear.low, ear.mid, ear.high, ear.hit] = heard; clock = c; city.turned = turned; if (cy != null) cam.yaw = cy; else if (v) look1(v); else Object.assign(trip, q); if (e) { const T = deep ? city.deep.trail : trail; T.length = 0; T.push(...e); } } };
 }
 /* a lens has to come round as well: those that only turn swing out and back, those that zoom go a whole number of rounds */
 function lensLap(t0, u, T) { const a = lensOf(S, t0), b = lensOf(S, t0 + T); if (!a || !b) return a; const o = a.slice(), wave = Math.sin(u * Math.PI * 2) / (Math.PI * 2), d = b[2] - a[2], P = a[0] === 2 ? 1 / .35 : a[0] === 3 ? 1 : 0; o[2] += P ? (Math.round(d / P) || Math.sign(d)) * P * u : d * wave; o[3] += (b[3] - a[3]) * wave; return o; }
@@ -665,7 +671,7 @@ function tick(now) {
   requestAnimationFrame(tick); if (small && R && !busy && !R.idle()) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; if (busy || !R || bw < 3 || pic.grid.isOpen || poster.isOpen) return;      // the grid covers the picture and needs the card
   if (drift) tourStep(dt); giveBack(); if (!ready(S)) return; ear.hear(dt); if (play) { play.t = Math.min(1, play.t + dt / S.vlen); head = play.t; look1(wayNow().at(play.t)); keys.head(); if (play.t >= 1) { stopPath(); keys.sync(); } } else if (travel(dt)) dirty = true; if (remember(dt)) dirty = true;
   if (glide) { glide.t = Math.min(1, glide.t + dt / .7); const k = glide.t * glide.t * (3 - 2 * glide.t); for (const q in glide.b) cam[q] = glide.a[q] + (glide.b[q] - glide.a[q]) * k; if (glide.t >= 1) glide = null; dirty = true; }
-  const moving = S.motion || Math.abs(S.spin) > .001; if (moving) { if (S.motion) { time += dt * S.speed * (1 + ear.mid * .7 * S.beat); beatT += dt * (ear.mid * 2.5 + ear.hit * 3) * S.beat; } cam.yaw += S.spin * .3 * dt; dirty = true; }
+  const moving = S.motion || Math.abs(S.spin) > .001; if (moving) { if (S.motion) onward(dt); cam.yaw += S.spin * .3 * dt; dirty = true; }
   /* moving pictures get as many samples per frame as the card has time for */
   avg += (dt * 1000 - avg) * .08; if (moving) { if (avg < (away() ? 17.6 : 19) && burst < 6) { burst += .05; } else if (avg > (away() ? 18.5 : 24) && burst > 1) burst -= .15; if (away() && avg > 26 && burst <= 1) ease = Math.max(.5, ease - .01); else if (avg < 18 && ease < 1) ease = Math.min(1, ease + .002); } else { burst = 1; if (n > 2) ease = 1; }
   if (small) {
@@ -710,11 +716,11 @@ cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect(); 
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.18.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.19.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
     try { await R.tiles; if (T) { T.free(); T = null; } giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); fit(); }; photo = p; fit(); await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } fit(); done(); no(e); return; }
     await over; }); }); return ready;
 }
-window.delirium = { openPhoto, get lite() { return lite(); }, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
+window.delirium = { openPhoto, get lite() { return lite(); }, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, film, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
 if (stash && stash.v) { try { explicit(k => k.setAll(stash.v))(kit); Object.assign(cam, stash.cam); if (away() && stash.p) { trip.enter(kindOf(S.place)); trip.p = stash.p; trip.yaw = stash.yaw; trip.pitch = stash.pitch; landed = S.place + S.seed + S.trip; } } catch (e) { console.warn(e); } }
 if (!BARE) { addEventListener('hashchange', openLink); openLink(); }
 requestAnimationFrame(tick);

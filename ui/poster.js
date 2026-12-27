@@ -1,6 +1,6 @@
 /* poster.js — the Poster window: a title, a border, a size of paper, and what it will look like. MIT, Brad Stefanov */
-import { h } from './simple.js?v=2.18.0';
-import { SHEETS, FRAMES } from '../engine/poster.js?v=2.18.0';
+import { h } from './simple.js?v=2.19.0';
+import { SHEETS, FRAMES } from '../engine/poster.js?v=2.19.0';
 /* app: { draw(choice) a canvas to show, save(choice), size(choice) in words, first() the choices to begin with, closed() } */
 export class Poster {
   constructor(stage, app) {

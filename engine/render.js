@@ -5,11 +5,11 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.18.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.18.0';
-import { rgb } from './palette.js?v=2.18.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.18.0';
-import { DANCERS } from './people.js?v=2.18.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.19.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.19.0';
+import { rgb } from './palette.js?v=2.19.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.19.0';
+import { DANCERS } from './people.js?v=2.19.0';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
