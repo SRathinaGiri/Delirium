@@ -1,5 +1,6 @@
 /* link.js — a picture as an address: every setting that is not as it usually is, the camera and the moment.
    What comes out of an address was written by somebody else, so only known settings with fitting values get in. */
+import { isIris } from './iris.js?v=2.20.0';
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 const short = v => typeof v === 'number' ? +v.toPrecision(12) : v;
 /* params: the list the panels are made of. skip: settings that belong to the person, not to the picture */
@@ -7,6 +8,7 @@ export const usable = (params, skip) => params.filter(p => p.id && !p.run && !sk
 export function pack(params, S, view) { const v = {}; for (const p of params) if (S[p.id] !== p.value) v[p.id] = short(S[p.id]); return b64(JSON.stringify({ v, c: view })); }
 const num = (v, n = 1e7) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= n;
 export function fits(p, v) {
+  if (p.type === 'gradient') return isIris(v);
   if (typeof p.value === 'boolean') return typeof v === 'boolean'; if (p.options) return p.options.some(o => (o.value ?? o) === v); if (typeof p.value === 'number') return num(v) && (p.min == null || v >= p.min - 1e-9) && (p.max == null || v <= p.max + 1e-9); return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 }
 /* null when it is not one of ours */

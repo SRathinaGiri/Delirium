@@ -37,7 +37,7 @@ export function buildBar(host, list) {
 }
 export const setBtn = (b, icon, label) => { b.innerHTML = ICON[icon] + '<span></span>'; b.lastChild.textContent = label; };
 
-const escCloses = (o) => addEventListener('keydown', (e) => { if (o.isOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); o.close(); } }, true);
+const escCloses = (o) => addEventListener('keydown', (e) => { if (o.isOpen && e.key === 'Escape' && !document.querySelector('[data-snicker-gradients]')) { e.preventDefault(); e.stopPropagation(); o.close(); } }, true);
 
 // Pictures made ahead of time (tools/thumbs.py): thumbs/<file>.jpg
 // groups(): [[label, [{ key, name, file }]]]; onPick(key); current(): key
