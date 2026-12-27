@@ -1,3 +1,6 @@
 .claude/
 pictures/
 node_modules/
+
+# pictures the tests write
+/*.png
