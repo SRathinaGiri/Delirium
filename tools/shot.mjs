@@ -15,8 +15,8 @@ export async function open(o = {}) {
   const js = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: o.w || 1440, height: o.h || 900, deviceScaleFactor: 1, mobile: !!o.mobile }); if (o.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   if (o.init) await send('Page.addScriptToEvaluateOnNewDocument', { source: o.init });
-  await send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
-  for (let i = 0; i < 150; i++) { if (await js('!!(window.delirium && delirium.stats.parts)')) break; if (errors.length) break; await new Promise(r => setTimeout(r, 100)); }
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/${o.path || ''}` });
+  for (let i = 0; i < 150 && !o.path; i++) { if (await js('!!(window.delirium && delirium.stats.parts)')) break; if (errors.length) break; await new Promise(r => setTimeout(r, 100)); }
   const sleep = t => new Promise(r => setTimeout(r, t));
   return { js, send, errors, sleep, async png(f) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(f, Buffer.from(r.data, 'base64')); }, async close() { try { await send('Browser.close'); } catch (e) { ch.kill(); } srv.close(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} } };
 }

@@ -18,3 +18,6 @@ body.sk-simple #hint, body.sk-mysetup #hint { bottom: calc(84px + env(safe-area-
 .sb-strip { flex-wrap: wrap; justify-content: center; width: max-content; }
 @media (max-width: 760px) and (orientation: portrait) { body.sk-simple #hint, body.sk-mysetup #hint { bottom: calc(92px + env(safe-area-inset-bottom)); } }
 @media (max-height: 500px) and (orientation: landscape) { body.sk-simple #hint, body.sk-mysetup #hint { bottom: 60px; } }
+/* in the Darkroom's frame: nothing but the picture */
+html.ep-bare, html.ep-bare body { background: #0c0c0e !important; } html.ep-bare body, html.ep-bare body * { visibility: hidden !important; }
+html.ep-bare #cv { visibility: visible !important; position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #0c0c0e; }
