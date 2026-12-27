@@ -3,8 +3,8 @@
    ornament stays as fine as it is and whatever is out of focus blurs as it does through glass. From there light is
    followed for real: to the lamps, off one thing onto the next, out to the sky. For that every triangle, just as it
    stands, bent and melted, is read back from the card and sorted into a tree of boxes (bvh.js). */
-import { VS, FS, COMMON, HEAD } from './render.js?v=2.18.0';
-import { rgb } from './palette.js?v=2.18.0';
+import { VS, FS, COMMON, HEAD } from './render.js?v=2.19.0';
+import { rgb } from './palette.js?v=2.19.0';
 const VQ = HEAD + 'layout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }', WIDE = 4096, LAMPS = 24;
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(...a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lin = c => c.map(v => v ** 2.2);
 /* every corner as it stands in the picture */
@@ -116,10 +116,11 @@ export class Photo {
     let n = 0; for (const p of this.lean ? [700, 500, 350, 240, 160] : [1300, 1000, 750, 550, 400, 280, 180]) { c.pxH = p; n = 0; go(X => { gl.useProgram(this.pT.p); X.sink((d, I, m, k) => { n += m / 3 * k; }); X.each(this.pT, X.items, X.least); X.sink(null); }); if (n <= this.most) break; }
     let Z; go(X => { Z = X; }); this.Z = { scene: Z.scene, time: Z.time, voidc: Z.voidc, glow: Z.glow, pal: Z.pal, sun: Z.sun, night: Z.night, sea: Z.sea, near: Z.near, far: Z.far, tn: Z.tn };
     this.cap = Math.min(n, this.most); this.sizes(); this.surface(0, null); const V = this.view(12, 9); this.pts = V.filter(q => q); const F = this.focusAt(this.look && this.look.focus);
-    const P = new Float32Array(this.cap * 9), S = new Uint32Array(this.cap * 8); stamp('view'); step(.15); const got = this.corners(go, P, S); this.count = got.n; if (!got.n) throw new Error('There is nothing in this picture to photograph.'); stamp('corners'); step(.35);
+    const P = new Float32Array(this.cap * 9), S = new Uint32Array(this.cap * 8); stamp('view'); step(.15); let got = this.corners(go, P, S); for (let i = 0; !got.n && i < 3 && !gl.isContextLost(); i++) { await new Promise(r => setTimeout(r, 400)); got = this.corners(go, P, S); }      // a card with too much to do may hand back nothing
+    this.count = got.n; if (!got.n) throw new Error(gl.isContextLost() ? 'The graphics card was too busy. Please open the photo again.' : 'There is nothing in this picture to photograph.'); stamp('corners'); step(.35);
     const { f, X, Y } = this.cam(0), list = []; this.names = []; const mid = this.pts.length ? add([0, 0, 0], this.pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / this.pts.length) : add(c.eye, f, F); this.mid = mid;
     for (const k in FROM) for (const r of REACH) { const v = FROM[k], l = len(v), D = Math.max(F, .6) * r; list.push([0, 1, 2].map(i => mid[i] + (X[i] * v[0] + Y[i] * v[1] + f[i] * v[2]) / l * D)); this.names.push([k, r]); }
-    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.18.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
+    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.19.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
     if (!this.live) return this; if (gl.isContextLost()) throw new Error('The graphics card ran out of room. Try a smaller size.'); stamp('tree'); step(.8); this.reach = V2.reach; this.spots = list; this.lamps = got.lamps;
     const put = (A, per, i, f, t) => { const n = A.length / 4, hh = Math.ceil(n / WIDE), x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, i, WIDE, hh); const full = Math.floor(n / WIDE); if (full) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WIDE, full, f, t, A.subarray(0, full * WIDE * 4)); if (n > full * WIDE) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, full, n - full * WIDE, 1, f, t, A.subarray(full * WIDE * 4)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)); return x; };
     this.tN = put(V2.nodes, 4, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tT = put(V2.tris, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tS = put(V2.shade, 2, gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT); step(1); this.exp = 1; this.set(this.look || {}); return this;

@@ -24,7 +24,8 @@
    keep up rather than silently handing back a stretched clip.
    ═════════════════════════════════════════════════════════════════════════ */
 
-import { muxMp4 } from './mp4.js?v=2.18.0';
+import { muxMp4 } from './mp4.js?v=2.19.0';
+import { encodeSound, RATE } from './tape.js?v=2.19.0';
 
 /* Tried in order; the first the encoder accepts at this size wins. The level
    suffix caps resolution and rate, so high levels come first and 4K falls
@@ -44,9 +45,9 @@ const WEBM_CANDIDATES = [
 const hasWebCodecs = () =>
   typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 
-function webmMime() {
+function webmMime(loud) {
   if (typeof MediaRecorder === 'undefined') return null;
-  for (const m of WEBM_CANDIDATES) {
+  for (const m of loud ? WEBM_CANDIDATES.map(m => m.includes('=') ? m + ',opus' : m) : WEBM_CANDIDATES) {
     try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) {}
   }
   return null;
@@ -139,12 +140,16 @@ async function recordMp4(o) {
   }
   if (failed) throw failed;
 
-  return muxMp4({ samples, keys, avcC, width, height, fps });
+  /* the song, as long as the picture turned out to be. A video without it is better than none */
+  let sound = null, mute = false;
+  if (o.sound && samples.length) try { sound = await encodeSound(o.sound(samples.length / fps, samples.length === frames)); } catch (e) { console.warn('no sound:', e); mute = true; }
+  const blob = muxMp4({ samples, keys, avcC, width, height, fps, sound }); blob.mute = mute;
+  return blob;
 }
 
 /* ── WebM via MediaRecorder — paced to the wall clock ───────────────────── */
 async function recordWebm(o) {
-  const { canvas, mime, bitrate, frames, fps, onFrame, onProgress, cancel } = o;
+  const { canvas, bitrate, frames, fps, onFrame, onProgress, cancel } = o;
 
   const stream = canvas.captureStream(0);
   const track = stream.getVideoTracks()[0];
@@ -152,6 +157,10 @@ async function recordWebm(o) {
     stream.getTracks().forEach(t => t.stop());
     throw new Error('This browser cannot capture canvas frames on demand.');
   }
+
+  /* the song plays along while it records, and a frame that comes too late is left out so that the two stay together */
+  let tune = null, mime = o.mime;
+  if (o.sound) { const { ctx } = o, ch = o.sound(frames / fps, true), b = ctx.createBuffer(2, ch[0].length, RATE), out = ctx.createMediaStreamDestination(); ch.forEach((c, i) => b.copyToChannel(c, i)); tune = ctx.createBufferSource(); tune.buffer = b; tune.connect(out); tune.connect(ctx.destination); stream.addTrack(out.stream.getAudioTracks()[0]); mime = webmMime(true) || mime; }
 
   const chunks = [];
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
@@ -162,26 +171,28 @@ async function recordWebm(o) {
   });
 
   const msPerFrame = 1000 / fps;
-  const t0 = performance.now();
   let late = 0;
 
-  rec.start();
+  if (tune) await onFrame(0);        /* the first one takes longest */
+  rec.start(); if (tune) tune.start();
+  const t0 = performance.now();
   try {
     for (let i = 0; i < frames; i++) {
       if (cancel && cancel.stop) break;
-      await onFrame(i);
+      if (tune) while (i < frames - 1 && performance.now() > t0 + (i + 1) * msPerFrame) o.onSkip(i++);
+      if (!tune || i) await onFrame(i);
       track.requestFrame();
       if (onProgress) onProgress(i + 1, frames);
       /* This path is timed by arrival, so hold each frame until its slot.
          If rendering already overran it, count it — the clip stretches and
          the caller should say so rather than pretend otherwise. */
       const due = t0 + (i + 1) * msPerFrame;
-      if (performance.now() > due) late++;
+      if (performance.now() > due && !tune) late++;
       while (performance.now() < due) await tick();
       await tick();
     }
   } finally {
-    await tick();
+    await tick(); if (tune) try { tune.stop(); tune.disconnect(); } catch (_) {}
     if (rec.state !== 'inactive') rec.stop();
     stream.getTracks().forEach(t => t.stop());
   }
