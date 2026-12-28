@@ -1,34 +1,34 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.25.0';
-import { buildParts } from './engine/parts.js?v=2.25.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.25.0';
-import { grow } from './engine/accrete.js?v=2.25.0';
-import { PALETTES } from './engine/palette.js?v=2.25.0';
-import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.25.0';
-import { wordHost, cleaned, MOST } from './engine/words.js?v=2.25.0';
-import { paletteOf, drifting } from './engine/iris.js?v=2.25.0';
-import { createRenderer } from './engine/render.js?v=2.25.0';
-import { faceRing } from './engine/faces.js?v=2.25.0';
-import { moments } from './engine/render.js?v=2.25.0';
-import { tapeOf } from './engine/tape.js?v=2.25.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.25.0';
-import { course } from './engine/path.js?v=2.25.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.25.0';
-import { Keys } from './ui/keys.js?v=2.25.0';
-import { Trip } from './engine/trip.js?v=2.25.0';
-import { Sea } from './engine/sea.js?v=2.25.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.25.0';
-import { Ear } from './engine/sound.js?v=2.25.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.25.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.25.0';
-import { LAYS } from './engine/relief.js?v=2.25.0';
-import { Picture } from './engine/picture.js?v=2.25.0';
-import { WAYS, TAGS, paired, plan, eyesFor, eyeOf, join } from './engine/stereo.js?v=2.25.0';
-import { vrThere, enterVR } from './engine/vr.js?v=2.25.0';
-import { Poster } from './ui/poster.js?v=2.25.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.25.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.25.1';
+import { buildParts } from './engine/parts.js?v=2.25.1';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.25.1';
+import { grow } from './engine/accrete.js?v=2.25.1';
+import { PALETTES } from './engine/palette.js?v=2.25.1';
+import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.25.1';
+import { wordHost, cleaned, MOST } from './engine/words.js?v=2.25.1';
+import { paletteOf, drifting } from './engine/iris.js?v=2.25.1';
+import { createRenderer } from './engine/render.js?v=2.25.1';
+import { faceRing } from './engine/faces.js?v=2.25.1';
+import { moments } from './engine/render.js?v=2.25.1';
+import { tapeOf } from './engine/tape.js?v=2.25.1';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.25.1';
+import { course } from './engine/path.js?v=2.25.1';
+import { deepCourse, isView } from './engine/deep.js?v=2.25.1';
+import { Keys } from './ui/keys.js?v=2.25.1';
+import { Trip } from './engine/trip.js?v=2.25.1';
+import { Sea } from './engine/sea.js?v=2.25.1';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.25.1';
+import { Ear } from './engine/sound.js?v=2.25.1';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.25.1';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.25.1';
+import { LAYS } from './engine/relief.js?v=2.25.1';
+import { Picture } from './engine/picture.js?v=2.25.1';
+import { WAYS, TAGS, paired, plan, eyesFor, eyeOf, join } from './engine/stereo.js?v=2.25.1';
+import { vrThere, enterVR } from './engine/vr.js?v=2.25.1';
+import { Poster } from './ui/poster.js?v=2.25.1';
+import { pack, unpack, usable } from './engine/link.js?v=2.25.1';
 
-const VERSION = '2.25.0', $ = id => document.getElementById(id);
+const VERSION = '2.25.1', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -699,7 +699,8 @@ const twoEyes = near => ({ eyes: (c, aspect) => { const open = away() || !!(c.sc
 /* what the picture is gathered in: one buffer, or one for each eye. P: how they share a canvas of w × h, q: buffer pixels for one of the canvas */
 function easel(w, h, q) { const way = solid3(), P = way ? plan(way, w, h, S.s3size, S.s3swap) : { w, h }, W = Math.max(2, Math.round(P.w * q)), H = Math.max(2, Math.round(P.h * q)), eyes = Array.from({ length: way ? 2 : 1 }, () => R.targets(W, H)); return { way, P, w: W, h: H, eyes, key: easelKey(w, h, q), free() { eyes.forEach(t => t.free()); } }; }
 const easelKey = (w, h, q) => [solid3(), w, h, q, S.s3size, S.s3swap].join();
-const paint = (E, n, st, c) => E.eyes.forEach((t, i) => R.frame(t, n, st, c.eyes ? eyeOf(c, c.eyes[i], i) : c, time, { W: E.w, H: E.h, x: 0, y: 0, ...(c.eyes ? { sh: c.eyes[i].sh, again: i > 0 } : {}) }));
+/* anew: the first look of a video frame. Its shadows are drawn then, so every frame gets the same ones and they do not flicker */
+const paint = (E, n, st, c, anew) => E.eyes.forEach((t, i) => R.frame(t, n, st, c.eyes ? eyeOf(c, c.eyes[i], i) : c, time, { W: E.w, H: E.h, x: 0, y: 0, anew, ...(c.eyes ? { sh: c.eyes[i].sh, again: i > 0 } : {}) }));
 const reveal = (E, n, w, h, lens) => E.way ? R.pair(E.eyes, n, w, h, E.P) : R.present(E.eyes[0], n, w, h, null, lens);
 /* how near the nearest thing is at this very moment, from a tiny picture of it */
 let tiny = null; function nearNow(w, h) { if (S.dive) return 0; const H = Math.max(32, Math.round(192 * h / w)), was = portal; if (!tiny || tiny.R !== R || tiny.h !== H) { if (tiny && tiny.R === R) tiny.free(); tiny = Object.assign(R.targets(192, H), { R }); } const { st, c } = moment({ ...S, doors: false, smear: 0, echo: 0 }, 192, H, 0); portal = was; R.frame(tiny, 0, { ...st, echo: 0 }, c, time, { W: 192, H, x: 0, y: 0 }); return R.gauge(tiny, true) || 0; }
@@ -787,7 +788,7 @@ async function film(kind, o, along, round) {
       if (round) { if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); L = laps(frames, fps, !!tape); if (Q.way && !S.dive) { const z = Array.from({ length: 12 }, (_, i) => { L.go(Math.floor(i / 12 * frames)); return nearNow(pw, ph); }).filter(Boolean).sort((a, b) => a - b); near = z[z.length >> 2] || 0; } }
       const step = i => { if (L) return; if (i && tape) ear.hear(1 / fps); if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; if (i && S.motion) onward(1 / fps); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); };
       const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, ctx: ear.ctx, sound: tape && ((secs, whole) => tape.sound(secs, L && whole ? L.fade / fps : 0)), onSkip: step, queue: pace ? 2 : 8, onProgress: (i, m) => { if (Date.now() - beat > 1000) { beat = Date.now(); note(FKEY, String(beat)); } stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
-        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? Math.min(4, looks) : looks, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, pw, ph, 0, K, Q.way && twoEyes(near)); for (; k < to; k++) { paint(Q, k, st, c); await rest(); } } reveal(Q, M, w, h, P); await rest(); return; } step(i); if (Q.way) near = eased(near, nearNow(pw, ph), 1 / fps); const K = kind === 'webm' ? Math.min(3, looks) : looks, { st, c } = moment(S, pw, ph, 0, K, Q.way && twoEyes(near)); for (let k = 0; k < K; k++) { paint(Q, k, st, c); await rest(); } reveal(Q, K, w, h, lensOf(S, time)); await rest(); } });
+        onFrame: async i => { if (!R) throw new Error(NOROOM); if (L) { const K = kind === 'webm' ? Math.min(4, looks) : looks, M = i < L.fade ? K * 2 : K, a = Math.round(easeIO(i / L.fade) * M), P = lensLap(t0, i / frames, frames / fps * S.speed); let k = 0; for (const [j, to] of i < L.fade ? [[i, a], [frames + i, M]] : [[i, M]]) if (to > k) { L.go(j); const { st, c } = moment(S, pw, ph, 0, K, Q.way && twoEyes(near)); for (; k < to; k++) { paint(Q, k, st, c, k % K === 0); await rest(); } } reveal(Q, M, w, h, P); await rest(); return; } step(i); if (Q.way) near = eased(near, nearNow(pw, ph), 1 / fps); const K = kind === 'webm' ? Math.min(3, looks) : looks, { st, c } = moment(S, pw, ph, 0, K, Q.way && twoEyes(near)); for (let k = 0; k < K; k++) { paint(Q, k, st, c, k === 0); await rest(); } reveal(Q, K, w, h, lensOf(S, time)); await rest(); } });
       if (one.lost || !R) throw new Error(NOROOM);
       saveBlob(blob, 'Delirium' + tag3() + '.' + fmt.ext); kit.toast(one.stop ? 'Stopped: saved what was recorded' : 'Video saved' + (blob.lateFrames ? ' (it may play slowly: try MP4 or a smaller size)' : '') + (blob.mute ? ' without sound: this browser cannot save it' : tape ? ' with your song' : why));
     } catch (e) { if (one.lost || !R || gl.isContextLost()) { failed(); again = !!o.auto && down < 3; } if (!again) kit.toast(e.message || 'Recording did not work'); }
@@ -910,7 +911,7 @@ cv.addEventListener('pointermove', e => { const h1 = handAt(e.clientX, e.clientY
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.25.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.25.1'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
     try { await R.tiles; await kept; if (T) { T.free(); T = null; } reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); fit(); }; photo = p; fit(); await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } fit(); done(); no(e); return; }
     await over; }); }); return ready;
 }

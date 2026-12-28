@@ -1,11 +1,11 @@
 /* ways.js — three worlds along a winding way: a canyon of towers with a shining road that climbs through it,
    a forest of giant mushrooms, and halls that look grown rather than built, like coral or the inside of a bone.
    Each is a piece of land one length long that fits onto itself, in a few versions. */
-import { add, mul, mad, cross, clamp, mix, norm, smooth, rng } from './vec.js?v=2.25.0';
-import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.25.0';
-import { RUN, FIG } from './accrete.js?v=2.25.0';
-import { ODDITIES, WALKERS } from './critters.js?v=2.25.0';
-import { UP, X, ZZ, TAU, seat, unseat, gather } from './place.js?v=2.25.0';
+import { add, mul, mad, cross, clamp, mix, norm, smooth, rng } from './vec.js?v=2.25.1';
+import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.25.1';
+import { RUN, FIG } from './accrete.js?v=2.25.1';
+import { ODDITIES, WALKERS } from './critters.js?v=2.25.1';
+import { UP, X, ZZ, TAU, seat, unseat, gather } from './place.js?v=2.25.1';
 export const SMALL = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 700, ring = a => [Math.cos(a), 0, Math.sin(a)], turned = a => { const f = [Math.sin(a), 0, Math.cos(a)]; return [cross(UP, f), UP, f]; };
 /* what they have in common. L: one length, climb: how much higher the next one lies, road(z): where the way runs */
 export class Way {

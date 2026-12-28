@@ -5,13 +5,13 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.25.0';
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.25.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.25.0';
-import { rgb } from './palette.js?v=2.25.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.25.0';
-import { DANCERS } from './people.js?v=2.25.0';
-import { RED, CYAN } from './stereo.js?v=2.25.0';
+import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.25.1';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.25.1';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.25.1';
+import { rgb } from './palette.js?v=2.25.1';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.25.1';
+import { DANCERS } from './people.js?v=2.25.1';
+import { RED, CYAN } from './stereo.js?v=2.25.1';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -710,7 +710,7 @@ export function createRenderer(gl, lean) {
     /* photo.js draws the same things in its own way */
     if (win.alt) { win.alt({ each, common, surface, items, least, scene, time, VP, sun, night, sea, voidc, glow, pal, near, far, tn, ga, lit, sink: f => { sink = f; } }); return; }
     /* shadow. A phone keeps it for three frames, as long as nothing but time and the camera has moved */
-    const sk = (lean || light) && !city && !scene.near && !morph && grown === 1 ? [T.w, T.h, SM, S.sunA, S.sunE, S.sunCam ? cam.yaw : 0, S.soft, Math.round(S.melt * 9), Math.round(S.breathe * 9), sea, S.ringMove, S.movers, items.length].join() : ''; /* the second eye sees the shadows of the first */ if (win.again) ; else if (!sk || sk !== shKey || shOf !== items[0].W || ++shAge > 2) {
+    const sk = (lean || light) && !city && !scene.near && !morph && grown === 1 ? [T.w, T.h, SM, S.sunA, S.sunE, S.sunCam ? cam.yaw : 0, S.soft, Math.round(S.melt * 9), Math.round(S.breathe * 9), sea, S.ringMove, S.movers, items.length].join() : ''; /* the second eye sees the shadows of the first */ if (win.again) ; else if (win.anew || !sk || sk !== shKey || shOf !== items[0].W || ++shAge > 2) {
     shKey = sk; shOf = items[0].W; shAge = 0; shVP = SVP; gl.bindFramebuffer(gl.FRAMEBUFFER, sF); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); if (half && !dim) { dim = prog(VS, HEAD + 'in vec3 vW; uniform vec2 uHalf; void main(){ if(uHalf.x!=0.&&(vW.x-uHalf.y)*uHalf.x<0.) discard; }'); dim.dark = true; } const pK = half ? dim : pD; gl.useProgram(pK.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.uniformMatrix4fv(pK.u.uVP, false, SVP); gl.uniform1i(pK.u.uPass, 0); each(half ? dim : pD, grown < .6 ? items.map(q => ({ ...q, hide: true })) : !city ? items.filter(q => !q.bright) : city ? items.filter(q => q.sun).map(q => ({ ...q, see: q.dist, dist: q.even ? q.dist * 1.5 : Math.max(q.dist * 1.5, 5) })) : items, lean ? city ? 6 : 1.2 : 3.2); gl.disable(gl.POLYGON_OFFSET_FILL); }
     /* scene */
