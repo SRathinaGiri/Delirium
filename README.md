@@ -107,6 +107,7 @@ Tests: `node tools/stereotest.mjs pairs|live|film|vr|button`, `node tools/darkte
 
 ## Changelog
 
+- **2.29.1** — **Make up to five movies** is now also in Full under **View & motion**, right below the video settings.
 - **2.29.0** — Make up to five movies in one go, then watch them and keep or delete each one. Change everything each time, or only the seed: random, one up or one down. Find it under **Looks**, in the **Video** tab.
 - **2.28.0** — The dragon breathes fire. Flames and floating lights stream out of its jaws, in fire colors, neon, ice or your palette, and light up its teeth. Look for **Dragon fire** in the Trips tab, or the new Look, Fire-breathing dragon.
 - **2.27.0** — Two new worlds, a **Whirlpool city** whose streets wind down into a light forever and a **Crystal vortex** with a stairway through it, and a pile of new things to grow: giant serpents, mouths full of teeth, strings of pearls, great crowds and openwork forms with light and stairs inside. New too are flowing curls and marbled paint, a web of stars, an evening sky with planets, a view from inside a grotto, and 14 new Looks.
