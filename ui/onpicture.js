@@ -24,6 +24,7 @@ export class OnPicture {
       ['evolve', 'evolve', 'Evolve', 'Change this a little', () => this.evolve()],
       ['surprise', 'surprise', 'Surprise me', 'A brand-new look', () => this.surprise()],
       ['play', 'pause', 'Pause', 'Stop or start the movement', () => { app.toggle(); this.sync(); }],
+      ...(app.tabs.some((t) => t.key === 'solid') ? [['solid', 'solid', '3D', 'See it in 3D: cross-eyed, parallel, side by side, red and cyan, or with a headset', () => { if (!this.busy) this.panel.open('solid'); }]] : []),
       ['view', 'view', 'Reset view', 'Back to where this look is seen from', () => { app.resetView(); this.sync(); }]
     ];
     const { bar, btn } = buildBar(stage, app.toggle ? list : list.filter((x) => x[0] !== 'play')); this.bar = bar; this.btn = btn; btn.view.hidden = true;
