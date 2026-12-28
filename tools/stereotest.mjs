@@ -1,5 +1,5 @@
 /* stereotest — two eyes: is the near nearer, is nothing higher in one than in the other, and does every way of showing it work?
-   The headset is a make-believe one. node tools/stereotest.mjs pairs | live | film | vr | button [folder for pictures] */
+   The headset is a make-believe one. node tools/stereotest.mjs pairs | live | film | vr | button | stays [folder for pictures] */
 import fs from 'node:fs'; import { open } from './shot.mjs';
 const [, , what = 'pairs', out] = process.argv; let bad = 0; const ok = (c, t) => { console.log((c ? 'ok    ' : 'FAIL  ') + t); if (!c) bad++; };
 /* a headset with two slightly lopsided windows, like real ones. Its picture ends in a buffer that can be read */
@@ -47,6 +47,15 @@ try {
     /* a setup saved before there was such a button */
     await js(`addEventListener('pagehide',()=>{const o=JSON.parse(localStorage.getItem('Delirium.kit'));o.my=o.my.filter(x=>x!=='bar.solid');localStorage.setItem('Delirium.kit',JSON.stringify(o));localStorage.removeItem('Delirium.has3d')});0`); await again(); ok(await js(`delirium.kit.level==='my'&&!!${btn}`), 'an older My setup gets it too'); if (out) await b.png(`${out}/3d-button.png`);
     await js(`addEventListener('pagehide',()=>{const o=JSON.parse(localStorage.getItem('Delirium.kit'));o.my=o.my.filter(x=>x!=='bar.solid');localStorage.setItem('Delirium.kit',JSON.stringify(o))});0`); await again(); ok(await js(`delirium.kit.level==='my'&&!${btn}`), 'and whoever takes it out keeps it out');
+  }
+  if (what === 'stays') {
+    const again = async () => { await b.send('Page.reload'); await sleep(800); await till('window.delirium&&delirium.stats.parts'); }, eyes = () => js(`['s3d','s3deep','s3swap','s3size'].map(k=>delirium.kit.get(k)).join()`), kept = () => js(`localStorage.getItem('Delirium.eyes')`);
+    ok(await eyes() === 'off,1,false,1' && await kept() === null, 'the first visit is flat'); await js(`delirium.to3d('anaglyph');delirium.kit.set('s3deep',1.6);0`); await sleep(100); await again(); ok(await eyes() === 'anaglyph,1.6,false,1', 'the next one is as it was left: ' + await eyes()); ok(await js(`/as you left it/.test(document.body.textContent)`), 'and says so'); if (out) await b.png(`${out}/3d-stays.png`);
+    await js(`delirium.kit.undo();0`); ok((await eyes()).startsWith('anaglyph'), 'Undo does not take it away');
+    await js(`delirium.kit.set('palette','carnival');window.l=delirium.linkNow();delirium.kit.set('palette','lapis');location.hash=l.split('#')[1];0`); await sleep(500); ok(await js(`delirium.kit.get('palette')==='carnival'`) && (await eyes()).startsWith('anaglyph'), 'a link changes the picture, not the way of seeing');
+    await js(`delirium.to3d('parallel');0`); await sleep(100); const size = await eyes(); ok(!/s3size/.test(await kept()), 'the size of a pair goes by the window: ' + await kept()); await again(); ok(await eyes() === size, 'and comes out the same in the same one'); await js(`delirium.kit.set('s3size',.77);0`); await sleep(100); await again(); ok((await eyes()).endsWith(',0.77'), 'unless it was set by hand');
+    await js(`delirium.to3d('off');delirium.kit.set('s3deep',1);0`); await sleep(100); await again(); ok((await eyes()).startsWith('off') && !(await js(`/as you left it/.test(document.body.textContent)`)), 'off stays off');
+    await js(`localStorage.setItem('Delirium.eyes','{"s3d":"nonsense","s3deep":99}')`); await again(); ok(await eyes() === 'off,1,false,1', 'nonsense is left aside');
   }
   if (what === 'film') {
     await js(`window.got=[];const mk=URL.createObjectURL;URL.createObjectURL=b=>{got.push(b);return mk(b)};const cl=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download)got.push(this.download);else cl.call(this)};0`);

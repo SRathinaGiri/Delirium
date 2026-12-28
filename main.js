@@ -25,7 +25,7 @@ import { WAYS, TAGS, paired, plan, eyesFor, eyeOf, join } from './engine/stereo.
 import { MATTER, COATS } from './engine/matter.js?v=2.23.0';
 import { vrThere, enterVR } from './engine/vr.js?v=2.23.0';
 import { Poster } from './ui/poster.js?v=2.23.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.23.0';
+import { fits, pack, unpack, usable } from './engine/link.js?v=2.23.0';
 
 const VERSION = '2.23.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
@@ -479,6 +479,7 @@ kit = SnickerKit.create({
   onEdit: edited, needs: lacking,
   onChange(id, v) {
     dirty = true; if (id === 'lens' && v !== 'none' && S.s3d && S.s3d !== 'off') kit.toast('Seen through rests in 3D: turn 3D off to see it'); if (id === 'flow') { shade = flowed > 0 && v > 0 ? shade + time * (flowed - v) / FLOW : -time * v / FLOW; flowed = v; } if ((id === 'palette' || id === 'iris') && flowed > 0) shade = -time * flowed / FLOW; if (id === 'place' || id === 'seed') stopPath(); if (id === 'place') arrive(v); if (id === 'trip') landed = '';
+    if (EYEIDS.includes(id)) noteEyes();
     if (id === 'lite') { note(LKEY, v === 'auto' ? '' : v); if (v !== 'light') { weary = false; tired = down = 0; note(WKEY); note(FKEY + '.down'); } fit(); return; }
     if (id === 'confirm') { localStorage.setItem(CKEY, v ? '1' : '0'); if (!v) applyPending(); return; }
     if (id === 'host' && v === 'mesh' && !imported) { say('Load an OBJ or STL file to grow on', 5000); setTimeout(() => { if (kit.get('host') === 'mesh') { kit.set('host', host && host.id !== 'mesh' ? host.id : 'head'); kit.commit(); } fileIn.click(); }, 0); return; }
@@ -692,6 +693,14 @@ function travel(dt) {
 const solid3 = () => BARE || photo || !S.s3d || S.s3d === 'off' ? '' : S.s3d, tag3 = () => TAGS[solid3()] || '';
 /* eyes that look straight ahead can only join pictures that are no farther apart than they are themselves */
 const pairSize = way => way !== 'parallel' ? 1 : Math.max(.2, Math.min(1, Math.round(62 / 25.4 * (coarse ? 160 : 96) * 2 / Math.max(1, viewer.clientWidth) * 100) / 100));
+/* the way somebody sees in 3D belongs to them and their screen, so it is still there the next time. The size of a pair goes by the
+   window, and is only kept where it was set by hand */
+const EKEY = 'Delirium.eyes', EYEIDS = ['s3d', 's3deep', 's3pop', 's3swap', 's3size']; let noting = false;
+const noteEyes = () => { if (BARE || noting) return; noting = true; queueMicrotask(() => { noting = false; const o = {}; for (const k of EYEIDS) if (S[k] !== first[k] && !(k === 's3size' && (!paired(S.s3d) || S.s3size === pairSize(S.s3d)))) o[k] = S[k]; note(EKEY, Object.keys(o).length ? JSON.stringify(o) : ''); }); };
+function sameEyes() {
+  let o = null; try { o = JSON.parse(memo(EKEY)); } catch { /* the usual way */ } if (!o || typeof o !== 'object') return; const v = {}; for (const k of EYEIDS) if (Object.hasOwn(o, k) && fits(sections.flatMap(s => s.params).find(q => q.id === k), o[k])) v[k] = o[k]; if (!Object.keys(v).length) return;
+  if (paired(v.s3d) && v.s3size == null) v.s3size = pairSize(v.s3d); kit.setAll(v, { nocommit: true }); kit.resetHistory(); if (solid3()) kit.toast('In 3D, as you left it. The 3D button turns it off', 5000);
+}
 const to3d = way => { put({ s3d: way, ...(way === 'off' ? {} : { lens: 'none' }), ...(paired(way) ? { s3size: pairSize(way) } : {}) }); if (HOW3D[way]) kit.toast(HOW3D[way], 6000); };
 const HOW3D = { cross: 'Cross your eyes until a third picture appears in the middle, and look at that one', parallel: 'Look through the screen, as if at something far away, until a third picture appears in the middle', anaglyph: 'Red glass over the left eye. Hold your head level', hsbs: 'Go fullscreen, and set your television or projector to side by side' };
 function onlyPicture() { if (document.fullscreenElement) { document.exitFullscreen(); return; } if (!viewer.requestFullscreen) { kit.toast('This browser cannot show only the picture'); return; } pic.panel.close(); keys.close(); viewer.requestFullscreen().catch(() => kit.toast('This browser did not allow fullscreen')); }
@@ -917,6 +926,7 @@ async function openPhoto(w, h, look, step) {
     await over; }); }); return ready;
 }
 const first = Object.fromEntries(sections.flatMap(s => s.params).filter(q => !q.run).map(q => [q.id, q.value])); window.delirium = { lacking, edited, first, params: sections.flatMap(s => s.params), openPhoto, get lite() { return lite(); }, get lost() { return gl.isContextLost(); }, get photo() { return photo; },  poster, posterAt, linkNow, openLink, shareLink, film, filmLoop, laps, lensLap, tourOn, tourOff, get drift() { return drift; },  get sharp() { return easeM; }, set sharp(v) { easeM = v; }, links, through, knock, get portal() { return portal; }, keys, get head() { return head; }, path, freshPath: keep, get playing() { return play; }, get way() { return wayNow(); }, filmPath, trips: TRIPS, hosts: HOSTS, get render() { return R; }, to3d, goVR, get vr() { return vr; }, get near() { return nearA; }, handAt, city, trip, ear, get drawn() { return R.drawn; }, travel, kit, pic, looks: LOOKS, cam, stats, shot, openMesh, version: VERSION, redraw() { dirty = true; }, get settled() { return R && R.woven && (!needGrow || away()) && !dirty && n >= GATHER; }, get samples() { return n; }, get world() { return world; }, tripped: () => tripped(S, time), get time() { return time; }, set time(t) { time = t; dirty = true; } };
+if (!BARE) sameEyes();
 if (stash && stash.v) { try { explicit(k => k.setAll(stash.v))(kit); Object.assign(cam, stash.cam); if (away() && stash.p) { trip.enter(kindOf(S.place)); trip.p = stash.p; trip.yaw = stash.yaw; trip.pitch = stash.pitch; landed = S.place + S.seed + S.trip; } } catch (e) { console.warn(e); } }
 if (!BARE) { addEventListener('hashchange', openLink); openLink(); }
 requestAnimationFrame(tick);
