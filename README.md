@@ -99,6 +99,7 @@ Tests: `node tools/stereotest.mjs pairs|live|film|vr|button`, `node tools/darkte
 
 ## Changelog
 
+- **2.25.1** — Fix: shadows no longer flicker in videos saved in Light mode, on a computer or a phone.
 - **2.25.0** — See Delirium in real 3D: cross-eyed or parallel without glasses, with red and cyan glasses, or on a 3D television. Pictures and videos are saved in 3D too, and there is an experimental VR view. Made by SRathinaGiri.
 - **2.24.0** — Travel over a picture of your own: **Your picture** turns its light and dark parts into hills and valleys that go on for ever without a seam. Lay it out as a landscape, floor and ceiling, a canyon or a hallway.
 - **2.23.0** — Six new worlds: fall down a **Glowing vortex** or past **Falling blocks**, wander through **Coral halls**, a **Mushroom forest** and a **Winding canyon**, or sail over **Waves and clouds**. New to grow: mushrooms, spiky plants, ornaments, hot-air balloons, giant ribbons with your own words, and a totem whose two sides match. New forms are an ape, a winged mask, a dragon and a winding tower, **Glow from within** lights everything from deep inside, and there are two new backdrops and 17 new looks.
