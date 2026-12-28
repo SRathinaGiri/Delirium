@@ -57,7 +57,7 @@ void main(){
 `],
   ['vec3 bg=back(uvs);', 'vec4 M=texelFetch(uM,q,0); if(M.a>.8) uvs-=dec(N).xy*.14; vec3 bg=back(uvs);'],
   ['col*=tint;', `if(M.a>.1) tint=mix(tint,vec3(1.),.6); col*=tint; if(M.a>.8) col+=bg*M.rgb;
-    if(M.a>.1||pool){ vec4 A=around(gl_FragCoord.xy,z,n0); if(pool){ float v=1.-max(0.,dot(n0,-normalize(vec3(along(gl_FragCoord.xy),-1.)))); col=mix(col,mix(mix(uVoid*1.7+.05,mix(uGlow,vec3(.72,.80,.92),.7),.34+.30*v)*(1.-.62*uNight),A.rgb,A.a),mix(.34,.94,pow(v,2.5))); } else if(A.a>0.){ vec3 F=M.a<.5?M.rgb:vec3(.05+.75*pow(1.-max(0.,dot(n0,-normalize(vec3(along(gl_FragCoord.xy),-1.)))),5.)); float k=A.a*max(F.r,max(F.g,F.b)); col=col*(1.-k*.88)+A.rgb*F*A.a; } }`],
+    if(M.a>.1||pool){ vec4 A=around(gl_FragCoord.xy,z,n0); if(pool){ float v=1.-max(0.,dot(n0,-normalize(vec3(along(gl_FragCoord.xy),-1.)))); col=mix(col,mix(mix(uVoid*1.7+.05,mix(uGlow,vec3(.72,.80,.92),.7),.34+.30*v)*(1.-.62*uNight),A.rgb,A.a),mix(.34,.94,pow(v,2.5))); } else if(A.a>0.){ /* what is mirrored back toward us turns its far side to the mirror, which the picture does not know: there only the room shines */ A.a*=smoothstep(.15,.55,-reflect(normalize(vec3(along(gl_FragCoord.xy),-1.)),n0).z); vec3 F=M.a<.5?M.rgb:vec3(.05+.75*pow(1.-max(0.,dot(n0,-normalize(vec3(along(gl_FragCoord.xy),-1.)))),5.)); float k=A.a*max(F.r,max(F.g,F.b)); col=col*(1.-k*.88)+A.rgb*F*A.a; } }`],
   ['if(pool) col=mirror(gl_FragCoord.xy,z,n0,col);', ''],
   ['col=mix(col,uPal[0]*.42,clamp(ink*uInk,0.,1.));', 'col=mix(col,uPal[0]*.42,clamp(ink*uInk,0.,1.)*(geo&&M.a>.1?.62:1.));']
 ]);
