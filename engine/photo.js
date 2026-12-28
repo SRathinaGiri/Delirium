@@ -3,8 +3,8 @@
    ornament stays as fine as it is and whatever is out of focus blurs as it does through glass. From there light is
    followed for real: to the lamps, off one thing onto the next, out to the sky. For that every triangle, just as it
    stands, bent and melted, is read back from the card and sorted into a tree of boxes (bvh.js). */
-import { VS, FS, COMMON, HEAD } from './render.js?v=2.23.0';
-import { rgb } from './palette.js?v=2.23.0';
+import { VS, FS, COMMON, HEAD } from './render.js?v=2.24.0';
+import { rgb } from './palette.js?v=2.24.0';
 const VQ = HEAD + 'layout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }', WIDE = 4096, LAMPS = 24;
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(...a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lin = c => c.map(v => v ** 2.2);
 /* every corner as it stands in the picture */
@@ -20,7 +20,7 @@ vec2 oct(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.y
 const GLASSY = FS.slice(FS.indexOf('vec3 glass(vec2 p'), FS.indexOf('/* light through moving water */'));
 const TRACE = HEAD + COMMON + `
 precision highp usampler2D;
-uniform sampler2D uC, uN, uP, uNode, uTri, uBack, uPrev; uniform usampler2D uShade; uniform float uWas;
+uniform sampler2D uC, uN, uP, uNode, uTri, uBack, uPrev, uPic; uniform vec4 uPicK; uniform usampler2D uShade; uniform float uWas;
 uniform vec3 uEye, uMid, uKeyAt, uKeyCol, uTop, uBot, uBox1, uBox2, uFill, uLampCol, uSun, uGlc; uniform float uGa; uniform vec4 uGl; uniform vec4 uLamp[${LAMPS}]; uniform int uLamps, uBounce; uniform float uKeyR, uEps, uGloss, uGlow, uCap, uNave, uT2, uExp, uSoftBack; uniform vec2 uAt, uFull, uOff, uLens, uNF; uniform vec4 uFog, uDisco; uniform vec3 uFwd, uX, uY; uniform float uTan; uniform uint uTurn; out vec4 o;
 uint rs; float rnd(){ rs=rs*747796405u+2891336453u; uint w=((rs>>((rs>>28u)+4u))^rs)*277803737u; return float((w>>22u)^w)*2.3283064e-10; }
 vec2 pair(int k){ /* evenly spread from frame to frame, and different from pixel to pixel */ vec2 r=vec2(rnd(),rnd()); if(k>4) return r; uint s=hsh(uint(gl_FragCoord.x)+hsh(uint(gl_FragCoord.y)+uint(k)*7919u)); vec2 a=k==0?vec2(.7548777,.5698403):k==1?vec2(.4142136,.7320508):k==2?vec2(.2360680,.6457513):k==3?vec2(.3166248,.6055513):vec2(.1231056,.3588989); return fract(vec2(h1(s,1u),h1(s,2u))+float(uTurn)*a); }
@@ -48,6 +48,7 @@ void skin(int i,vec3 b,vec3 d,vec3 hit,out vec3 alb,out float met,out float roug
   if(mode==13||mode==14){ alb=vec3(.05); em=pow(mode==13?tiles(hit.xz+uAt,hit.y>uDisco.x?1.:0.):neon(m),vec3(2.2))*uGlow*2.4; return; }
   if(mode==15){ alb=pow(mix(uPal[11],uPal[17],.3),vec3(2.2)); em=alb*(uGlow*.6+uGa*.8); return; }
   if(mode==12){ alb=vec3(.85); met=1.; rough=.12; return; }
+  if(mode==16){ alb=textureLod(uPic,uv,3.).rgb; alb=pow(mix(alb,ramp(dot(alb,vec3(.299,.587,.114))),uPicK.y),vec3(2.2)); return; }
   if(mode==1) alb=s.mid; else if(mode==2){ alb=s.gold; if(dot(alb,vec3(.33))<.35) alb=uPal[13]; met=1.; rough=.27; } else if(mode==5) alb=uPal[0]*.7; else if(mode==10) alb=mix(uPal[11],vec3(1.),.25); else if(mode==9) alb=uPal[0]*.4; else if(mode==7) alb=mix(uPal[3],uPal[11],.3); else if(mode==6) alb=uPal[11]; else if(fam==1||mode==8) alb=mix(s.mid,mix(s.ivory,s.gold,.4),.38);
   else { bool flat1=uv.x<-90.; vec3 t=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,m),flat1?7.:2.5).rgb; vec2 t2=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,acc(m)),flat1?7.:2.5).rg; alb=paint(t,t2,s,h); }
   if((mode==5&&h1(a.w&0x7fffffu,21u)<.7)||fam==3) em=vec3(1.,.45,.09)*uGlow*(fam==3?3.:1.6); alb=pow(clamp(alb,0.,1.),vec3(2.2)); }
@@ -122,7 +123,7 @@ export class Photo {
     this.count = got.n; if (!got.n) throw new Error(gl.isContextLost() ? 'The graphics card was too busy. Please open the photo again.' : 'There is nothing in this picture to photograph.'); stamp('corners'); step(.35);
     const { f, X, Y } = this.cam(0), list = []; this.names = []; const mid = this.pts.length ? add([0, 0, 0], this.pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / this.pts.length) : add(c.eye, f, F); this.mid = mid;
     for (const k in FROM) for (const r of REACH) { const v = FROM[k], l = len(v), D = Math.max(F, .6) * r; list.push([0, 1, 2].map(i => mid[i] + (X[i] * v[0] + Y[i] * v[1] + f[i] * v[2]) / l * D)); this.names.push([k, r]); }
-    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.23.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
+    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.24.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
     if (!this.live) return this; if (gl.isContextLost()) throw new Error('The graphics card ran out of room. Try a smaller size.'); stamp('tree'); step(.8); this.reach = V2.reach; this.spots = list; this.lamps = got.lamps;
     const put = (A, per, i, f, t) => { const n = A.length / 4, hh = Math.ceil(n / WIDE), x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, i, WIDE, hh); const full = Math.floor(n / WIDE); if (full) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WIDE, full, f, t, A.subarray(0, full * WIDE * 4)); if (n > full * WIDE) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, full, n - full * WIDE, 1, f, t, A.subarray(full * WIDE * 4)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)); return x; };
     this.tN = put(V2.nodes, 4, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tT = put(V2.tris, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tS = put(V2.shade, 2, gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT); step(1); this.exp = 1; this.set(this.look || {}); return this;
@@ -200,7 +201,7 @@ export class Photo {
     for (let y = 0; y < H; y += this.th) for (let x = 0; x < W; x += this.tw) { this.surface(i, q, x, y); const w = Math.min(this.tw, W - x), h = Math.min(this.th, H - y);
       for (let s = 0; s < h;) { const k = Math.min(h - s, Math.max(4, Math.ceil(this.strip * h)));
         gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y + s, w, k); gl.disable(gl.DEPTH_TEST); if (!i) gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); if (this.blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.viewport(x, y, this.tw, this.th); gl.useProgram(pR.p); K.pal(pR); K.uni(pR, { uPoly: this.st.poly, uFrac: 1 });
-        K.bind(pR, 'uC', 1, this.g[0]); K.bind(pR, 'uN', 2, this.g[1]); K.bind(pR, 'uP', 3, this.g[2]); K.bind(pR, 'uNode', 4, this.tN); K.bind(pR, 'uTri', 5, this.tT); K.bind(pR, 'uShade', 6, this.tS); K.bind(pR, 'uBack', 7, this.k); K.bind(pR, 'uPrev', 8, from ? from.t : this.k); K.bind(pR, 'uAtl', 0, K.atl, true);
+        K.bind(pR, 'uC', 1, this.g[0]); K.bind(pR, 'uN', 2, this.g[1]); K.bind(pR, 'uP', 3, this.g[2]); K.bind(pR, 'uNode', 4, this.tN); K.bind(pR, 'uTri', 5, this.tT); K.bind(pR, 'uShade', 6, this.tS); K.bind(pR, 'uBack', 7, this.k); K.bind(pR, 'uPrev', 8, from ? from.t : this.k); K.bind(pR, 'uAtl', 0, K.atl, true); this.R.pictured(pR, this.st, 9);
         gl.uniform4fv(pR.u.uLamp, new Float32Array(LAMPS * 4).map((_, j) => (this.near[j >> 2] || [0, 0, 0, 0])[j & 3])); gl.uniform1i(pR.u.uLamps, U.uLampCol[0] > .3 ? this.near.length : 0); gl.uniform1i(pR.u.uBounce, this.lean ? 3 : 4); gl.uniform1ui(pR.u.uTurn, i); gl.uniform2f(pR.u.uOff, x, y);
         K.uni(pR, { ...U, uMid: this.mid, uEye: eye, uFwd: q.f, uX: q.X, uY: q.Y, uTan: Z.tn, uEps: Math.max(2e-4, this.F * 1.6e-4), uNF: [this.F, 0], uSun: Z.sun, uNave: Z.scene.nave || 0, uDisco: Z.scene.disco || [0, 1, 0, 0], uGa: Z.ga || 0, uGl: Z.lit ? Z.lit.slice(0, 4) : [0, -99, 0, .1], uGlc: lin(rgb(Z.pal.glow)), uAt: Z.scene.at || [0, 0], uT2: Z.time, uExp: this.exp, uWas: from && i ? 1 : 0, uSoftBack: Math.max(0, Math.log2(1 + this.A / this.F / Z.tn * this.kh * .16)), uFull: [W, H], uLens: [q.sh[0] / (2 * Z.tn * W / H), q.sh[1] / (2 * Z.tn)], uFog: this.fog() }); K.tri(); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); s += k; yield k / H; } }
     this.n++; this.top = to;
