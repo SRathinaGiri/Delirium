@@ -3,13 +3,13 @@
    stands still in the world and only wraps round at its edges, so whoever travels passes the flakes, and there is no beginning or end */
 export const WEATHER = { none: 'Clear', snow: 'Snow', rain: 'Rain', fog: 'Fog', leaves: 'Falling leaves' };
 /* the worlds that have a sky */
-export const OPEN = new Set(['stand', 'city', 'planet', 'fair', 'paper', 'stairs']);
+export const OPEN = new Set(['stand', 'city', 'planet', 'fair', 'paper', 'stairs', 'forest', 'canyon', 'clouds']);
 /* [snow, rain, fog, leaves], each 0 to 1, or null where there is none */
 export function weatherOf(q, place) { const i = ['snow', 'rain', 'fog', 'leaves'].indexOf(q.weather); if (i < 0 || !(q.wamt > 0) || !OPEN.has(place) || q.water > 0 || q.dive || q.nest) return null; const w = [0, 0, 0, 0]; w[i] = q.wamt; return w; }
 
 /* for the surface shader, once its color is known and before any light falls on it */
 export const LIES = `
-  if(uWx.x+uWx.y+uWx.w>0.&&mode!=9&&(mode<11||mode>14)){
+  if(uWx.x+uWx.y+uWx.w>0.&&mode!=9&&(mode<11||mode>15)){
     vec3 w=vW+vec3(uAt.x,0.,uAt.y), g=normalize(vN); if(dot(g,V)<0.) g=-g; float up=g.y, b1=vn3(w*1.7), b2=vn3(w*9.);
     if(uWx.x>0.){
       snow=smoothstep(.66-.50*uWx.x,.84-.40*uWx.x,up+(b2-.5)*.34)*smoothstep(.0,.16,b1*.65+b2*.35-(.70-.62*uWx.x));

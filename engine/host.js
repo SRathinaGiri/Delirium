@@ -4,8 +4,8 @@
    signed distances that parts query. The field is also what makes growth
    accrete: every placed part is stamped into it, so the next part finds the
    surface of the machinery, not only the surface of the host. */
-import { surfaceNets, dress, zone, Z } from './build.js?v=2.22.0';
-import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.22.0';
+import { surfaceNets, dress, zone, Z } from './build.js?v=2.23.0';
+import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.23.0';
 
 /* ── distance functions ── */
 const H = Math.hypot, abs = Math.abs, max = Math.max, min = Math.min;
@@ -174,6 +174,50 @@ function hand(p) {
 const orb = p => sph(p, 0, .02, 0, 1.22);
 
 /* bare: where the host stays visible. eyes: [x, y, z, radius, lookx, looky] */
+/* an ape: a heavy brow, a long muzzle, a crest and big round ears */
+function ape(p0) {
+  const p = mir(p0), [x, y, z] = p; let d = ell(p, 0, .52, -.16, .74, .78, .80);
+  d = sm(d, ell(p, 0, 1.12, -.30, .36, .42, .56), .30); d = sm(d, ell(p, 0, -.12, .06, .74, .62, .66), .28);
+  d = sm(d, cap(p, 0, .60, .58, .50, .50, .42, .17, .14), .12); d = sx(d, ell(p, .27, .36, .74, .21, .17, .26), .10);
+  d = sm(d, ell(p, 0, -.14, .56, .50, .42, .44), .20); d = sm(d, cap(p, 0, .34, .66, 0, .10, .84, .12, .15), .10); d = sm(d, ell(p, .12, .06, .90, .115, .085, .10), .05); d = sx(d, sph(p, .10, .03, 1.00, .056), .03);
+  d = sm(d, cap(p, .06, -.235, .98, .36, -.30, .74, .075, .06), .06); d = sx(d, cap(p, 0, -.335, 1.04, .44, -.37, .72, .034, .022), .02); d = sm(d, cap(p, .06, -.43, .94, .32, -.44, .74, .080, .06), .06); d = sm(d, ell(p, 0, -.62, .52, .34, .20, .32), .16);
+  d = min(d, lids(p, .27, .35, .575, .13, .95, .60, .030)); d = sm(d, cap(p, .48, .16, .42, .40, -.10, .62, .16, .12), .16);
+  d = sm(d, ell(p, .84, .42, -.08, .12, .27, .22), .05); d = sx(d, ell(p, .93, .42, -.02, .09, .18, .14), .05);
+  d = sm(d, cap(p, 0, -.55, -.14, .1, -1.1, -.18, .56, .66), .26); d = sm(d, cap(p, .2, -1.32, -.1, .92, -1.36, -.1, .34, .24), .26); return max(d, -1.5 - p0[1]);
+}
+/* a mask with wings: a calm face, a crown of plumes and two great wings */
+function mask(p0) {
+  const p = mir(p0), [x, y, z] = p; let d = sx(ell(p, 0, .10, 0, .72, .98, .50), ell(p, 0, .06, -.36, .64, .92, .50), .06);
+  d = sm(d, cap(p, .10, .34, .44, .46, .40, .30, .075, .05), .07); d = sx(d, ell(p, .27, .16, .52, .20, .115, .30), .05); d = min(d, max(ell(p, .27, .16, .30, .22, .15, .17), -ell(p, .27, .16, .44, .155, .075, .14)));
+  d = sm(d, cap(p, 0, .32, .46, 0, -.10, .62, .055, .095), .07); d = sm(d, ell(p, .085, -.14, .58, .07, .055, .07), .04); d = sm(d, ell(p, .38, -.12, .34, .17, .16, .14), .10); d = sm(d, cap(p, .02, -.36, .50, .17, -.35, .43, .055, .03), .04); d = sx(d, cap(p, 0, -.405, .55, .18, -.385, .47, .016, .010), .012); d = sm(d, cap(p, 0, -.465, .485, .11, -.45, .44, .055, .035), .04); d = sm(d, ell(p, 0, -.72, .34, .17, .14, .13), .08);
+  for (let i = 0; i < 6; i++) { const a = 1.18 - i * .30, L = [1.36, 1.44, 1.36, 1.16, .90, .66][i], bx = .58 - .02 * i, by = .42 - i * .17, ex = bx + Math.cos(a) * L, ey = by + Math.sin(a) * L, mx = bx + Math.cos(a - .22) * L * .55, my = by + Math.sin(a - .22) * L * .55, zb = -.02 - i * .045; const q = [x, y, (z - zb) * 1.0]; let f = sm(cap(q, bx, by, 0, mx, my, .05, .085, .135), cap(q, mx, my, .05, ex, ey, -.10, .135, .035), .05); d = sm(d, f, .045); }
+  for (let i = 0; i < 4; i++) { const a = i * .24, L = .56 - .07 * i; d = sm(d, cap(p, Math.sin(a) * .74, .98 * Math.cos(a) * .92 + .02, -.02, Math.sin(a) * (.80 + L), .18 + Math.cos(a) * (.78 + L), -.06 + .10 * (i % 2), .11, .045), .05); }
+  d = sm(d, ell(p, 0, .72, .37, .13, .16, .08), .04); d = sm(d, cap(p, 0, -.70, -.02, 0, -1.4, -.04, .16, .20), .12); d = min(d, max(H(x, z + .04) - .56 + (y + 1.5) * .8, abs(y + 1.30) - .24)); return max(d, -1.5 - p0[1]);
+}
+/* a dragon's head on its neck, looking to the side and forward: horns, a frill, teeth */
+const DRA = Math.PI * .20;
+function dragon(p0) {
+  const q0 = tuck2(p0, -DRA), p = mir(q0), [x, y, z] = p; let d = ell(p, 0, .58, -.18, .50, .46, .56); d = sm(d, ell(p, 0, .46, .42, .36, .26, .50), .16); d = sm(d, ell(p, 0, .40, .90, .29, .215, .30), .14);
+  d = sm(d, cap(p, .22, .80, .10, .34, .84, -.26, .11, .13), .10); d = sx(d, ell(p, .40, .66, .22, .13, .11, .16), .06); d = min(d, lids(p, .33, .655, .15, .125, .55, 1.0, .026)); d = sm(d, ell(p, .15, .55, 1.08, .085, .075, .10), .05); d = sx(d, sph(p, .17, .57, 1.17, .042), .025);
+  /* the mouth: open, the lower jaw hangs */
+  d = sx(d, max(cap(p, 0, .235, 1.4, 0, .06, .20, .13, .06), x - .5), .04); let j = sm(cap(p, .20, .10, .02, .13, -.17, .80, .115, .085), ell(p, 0, -.17, .80, .20, .085, .22), .09); j = sm(j, cap(p, 0, -.05, .1, 0, -.19, .7, .13, .10), .08); d = sm(d, j, .07);
+  for (let i = 0; i < 5; i++) { const t = i / 4, zz = .56 + t * .54, xx = .235 - .10 * t * t; d = min(d, cap(p, xx, .28, zz, xx - .01, .28 - (i === 4 ? .20 : .12), zz + .01, .036, .006)); if (i < 4) d = min(d, cap(p, .165 - .06 * t * t, -.14, .50 + t * .42, .16 - .06 * t * t, .0 - (i === 3 ? -.06 : 0), .51 + t * .42, .030, .005)); }
+  /* horns, swept back, and the frill */
+  let h = cap(p, .24, .90, -.28, .42, 1.24, -.58, .125, .095); h = sm(h, cap(p, .42, 1.24, -.58, .58, 1.46, -1.02, .095, .055), .05); h = sm(h, cap(p, .58, 1.46, -1.02, .64, 1.84, -1.22, .055, .012), .04); d = sm(d, h, .05); d = sm(d, cap(p, .10, .66, 1.0, .12, .84, .92, .05, .012), .04);
+  for (let i = 0; i < 4; i++) { const a = .9 - i * .62, zz = -.30 - i * .02; d = sm(d, cap(p, .36, .46 - i * .06, zz, .46 + Math.cos(a) * .52, .42 + Math.sin(a) * .52, zz - .34, .085, .018), .06); d = sm(d, cap(p, .36, .32 - i * .08, zz, .40 + Math.cos(a - .3) * .34, .38 + Math.sin(a - .3) * .34, zz - .22, .075, .05), .09); }
+  /* the neck: an S, thick at the foot */
+  let n = cap(p, 0, .46, -.42, 0, -.06, -.62, .36, .39); n = sm(n, cap(p, 0, -.06, -.62, 0, -.72, -.30, .39, .52), .20); n = sm(n, cap(p, 0, -.72, -.30, 0, -1.5, -.06, .52, .78), .24); d = sm(d, n, .16); for (const [yy, zz, l] of [[.98, -.52, .26], [.52, -.96, .28], [.0, -1.10, .26], [-.5, -1.0, .24], [-1.0, -.92, .2]]) d = sm(d, cap(q0, 0, yy, zz + .10, 0, yy + l * .55, zz - l, .075, .012), .05); return max(d, -1.5 - p0[1]);
+}
+const tuck2 = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * p[0] + s * p[2], p[1], c * p[2] - s * p[0]]; };
+/* a tower that winds upward like a shell: a ramp goes round it five times, with arches along the way */
+function helter(p) {
+  const r = H(p[0], p[2]), a = Math.atan2(p[0], p[2]) / (Math.PI * 2), y = p[1] + 1.5, tall = 3.0, k = clamp(y / tall, 0, 1), core = mix2(1.02, .13, Math.pow(k, .82)), pitch = .62; let d = max((r - core * .86) * .93, y - tall);
+  const u = y / pitch - a, f = u - Math.floor(u), yy = (Math.floor(u) + a) * pitch, w = mix2(1.18, .24, Math.pow(clamp((yy) / tall, 0, 1), .82)), lip = f * pitch;
+  d = sm(d, max((r - w) * .8, max((lip - .13) * .9, y - tall)), .035); d = min(d, max(max(abs(r - w + .035) - .03, (lip - .21) * .9), y - tall + .05)); const n = Math.max(5, Math.round(core * 13)), q = ((a * n % 1) + 1) % 1 - .5, side = q / n * Math.PI * 2 * r; d = max(d, -max(max(H(side, max(0, lip - .36)) - .066 * (.35 + core), .20 - lip), max(core * .62 - r, y - tall * .86)));
+  d = sm(d, sph(p, 0, 1.58, 0, .19), .05); d = sm(d, cap(p, 0, 1.6, 0, 0, 2.05, 0, .06, .012), .04); return max(d, -1.5 - p[1]);
+}
+const mix2 = (a, b, t) => a + (b - a) * t;
+
 export const HOSTS = {
   eye:   { label: 'Eye',   f: eye,   lo: [-1.35, -1.6, -1.05], hi: [1.35, 1.9, 1.15], cell: .026, bare: [[0, .14, .62, .92]], eyes: [[0, .15, .22, .63, .06, .02]], floor: -1.5 },
   head:  { label: 'Head',  f: head,  lo: [-1.3, -1.6, -1.15], hi: [1.3, 1.75, 1.15], cell: .026, bare: [[0, .27, .72, .64]], eyes: [[.27, .50, .50, .16, 0, 0], [-.27, .50, .50, .16, 0, 0]], floor: -1.5 },
@@ -187,7 +231,11 @@ export const HOSTS = {
   tesseract: { label: 'Tesseract', f: tesseract, lo: [-1.45, -1.6, -1.45], hi: [1.45, 1.2, 1.45], cell: .028, bare: [[0, -.15, .9, .78]], eyes: [], floor: -1.5, top: 1.0, sides: 4, calm: 1 },
   triangle: { label: 'Triangle', f: triangle, lo: [-2.05, -1.6, -.5], hi: [2.05, 2.0, .5], cell: .026, bare: [[0, -.30, .1, .74], [.80, .1, .25, .40], [-.1, 1.15, .25, .30]], eyes: [], floor: -1.5, top: 1.2, sides: 3, calm: 1 },
   knot: { label: 'Knot', f: knot, lo: [-1.75, -1.6, -.95], hi: [1.75, 1.95, .95], cell: .030, bare: [[0, .1, .3, .62]], eyes: [], floor: -1.5, top: 1.3, sides: 6, calm: 1 },
-  hand: { label: 'Hand', f: hand, lo: [-1.45, -1.6, -.75], hi: [1.05, 1.8, .75], cell: .026, bare: [[0, -.12, .3, .52], [-.18, 1.0, .1, .62]], eyes: [[0, -.12, .13, .215, 0, .05]], floor: -1.5, top: .75, sides: 6, calm: 1 }
+  hand: { label: 'Hand', f: hand, lo: [-1.45, -1.6, -.75], hi: [1.05, 1.8, .75], cell: .026, bare: [[0, -.12, .3, .52], [-.18, 1.0, .1, .62]], eyes: [[0, -.12, .13, .215, 0, .05]], floor: -1.5, top: .75, sides: 6, calm: 1 },
+  ape: { label: 'Ape', f: ape, lo: [-1.35, -1.6, -1.1], hi: [1.35, 1.7, 1.2], cell: .027, bare: [[0, .18, .72, .62]], eyes: [[.27, .35, .575, .13, 0, 0], [-.27, .35, .575, .13, 0, 0]], floor: -1.5 },
+  mask: { label: 'Winged mask', f: mask, lo: [-1.75, -1.6, -.75], hi: [1.75, 1.95, .8], cell: .026, bare: [[0, .02, .45, .66], [1.15, .80, -.05, .46], [-1.15, .80, -.05, .46]], eyes: [[.27, .16, .335, .125, 0, 0], [-.27, .16, .335, .125, 0, 0]], floor: -1.5, top: 1.1, calm: 1 },
+  dragon: { label: 'Dragon', f: dragon, lo: [-1.5, -1.6, -1.6], hi: [1.65, 2.0, 1.45], cell: .027, bare: [[.42, .44, .62, .74], [.0, 1.35, -.6, .42], [-.75, 1.05, -.5, .40]], eyes: [[.352, .655, -.073, .12, 1.0, .1], [-.182, .655, .315, .12, -.2, .1]], floor: -1.5 },
+  helter: { label: 'Winding tower', f: helter, lo: [-1.3, -1.6, -1.3], hi: [1.3, 2.15, 1.3], cell: .027, bare: [[0, -.75, .95, .48], [0, .10, .8, .42], [0, .85, .6, .34]], eyes: [], floor: -1.5, top: 1.2, sides: 8, calm: 1 }
 };
 /* only in the city: taller, plainer houses that fill the streets between the landmarks */
 const tuck = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * p[0] + s * p[2], p[1], c * p[2] - s * p[0]]; };

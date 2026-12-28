@@ -4,32 +4,36 @@
    with other colors, turns and sizes. The grid repeats, so there is no end to it,
    and the drawing can curl it: along the way, until the far end of the city hangs
    overhead, or across it, into a tunnel. Positions here are on flat ground, y = 0. */
-import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.22.0';
-import { Builder, Z, zone } from './build.js?v=2.22.0';
-import { libraryHost } from './host.js?v=2.22.0';
-import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.22.0';
-import { somebody } from './people.js?v=2.22.0';
-import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.22.0';
+import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.23.0';
+import { Builder, Z, zone } from './build.js?v=2.23.0';
+import { libraryHost } from './host.js?v=2.23.0';
+import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.23.0';
+import { somebody } from './people.js?v=2.23.0';
+import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.23.0';
+import { land } from './settle.js?v=2.23.0';
 
-import { Hall, hallParts, HIGH } from './hall.js?v=2.22.0';
-import { Deep, deepParts } from './deep.js?v=2.22.0';
-import { Sea } from './sea.js?v=2.22.0';
-import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.22.0';
-import { Stairs } from './stairs.js?v=2.22.0';
-import { Alice } from './alice.js?v=2.22.0';
-import { Rooms } from './rooms.js?v=2.22.0';
-import { Library } from './library.js?v=2.22.0';
-import { Works } from './works.js?v=2.22.0';
-import { Paper } from './paper.js?v=2.22.0';
-import { Nave } from './nave.js?v=2.22.0';
-import { Disco } from './disco.js?v=2.22.0';
-import { faceParts } from './faces.js?v=2.22.0';
-import { moments } from './render.js?v=2.22.0';
-import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.22.0';
+import { Hall, hallParts, HIGH } from './hall.js?v=2.23.0';
+import { Deep, deepParts } from './deep.js?v=2.23.0';
+import { Sea } from './sea.js?v=2.23.0';
+import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.23.0';
+import { Stairs } from './stairs.js?v=2.23.0';
+import { Alice } from './alice.js?v=2.23.0';
+import { Rooms } from './rooms.js?v=2.23.0';
+import { Library } from './library.js?v=2.23.0';
+import { Works } from './works.js?v=2.23.0';
+import { Paper } from './paper.js?v=2.23.0';
+import { Nave } from './nave.js?v=2.23.0';
+import { Disco } from './disco.js?v=2.23.0';
+import { Well } from './vortex.js?v=2.23.0';
+import { Canyon, Shroom, Bones } from './ways.js?v=2.23.0';
+import { Clouds } from './clouds.js?v=2.23.0';
+import { faceParts } from './faces.js?v=2.23.0';
+import { moments } from './render.js?v=2.23.0';
+import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.23.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0], BASE = 1.8;            // an object's lowest point is y = -1.8
 export const PITCH = 5.4, BRIDGE = [1.75, 3.25];                // bridges keep to this band of heights
-const LOT = { density: .36, depth: .4, size: 1.12, bare: 1.05, gears: .8, pipes: .7, greeble: .12, ribs: .8, stairs: 2, stairW: 1.05, chains: .25, rings: 0, ringR: .8, spheres: 1, skulls: 0, people: 1.2, plinth: true, base: '4', coils: 1, coilSize: .8, curl: 1, escher: .8, eyes: 5, gizmos: 1.2, fractals: 1.2, spirals: 1.2, critters: .8 };
+const LOT = { density: .36, depth: .4, size: 1.12, bare: 1.05, gears: .8, pipes: .7, greeble: .12, ribs: .8, stairs: 2, stairW: 1.05, chains: .25, rings: 0, ringR: .8, spheres: 1, skulls: 0, people: 1.2, plinth: true, base: '4', coils: 1, coilSize: .8, curl: 1, escher: .8, eyes: 5, gizmos: 1.2, fractals: 1.2, spirals: 1.2, critters: .8, shrooms: 0, plants: 0, hangs: 0, bands: 0, balloons: 0 };
 /* who stands in the city, and how often */
 const CAST = [['skull', 3, 1, {}], ['spire', 11, 2.4, { stairs: 2, density: .26 }], ['hand', 5, 1, {}], ['terraces', 12, 2.4, { stairs: 2, density: .28 }], ['eye', 7, 1, {}], ['domed', 13, 2.2, { density: .24 }], ['tower', 9, 1.6, {}], ['triangle', 4, 1, {}], ['head', 6, 1, {}], ['gateway', 2, 1.2, {}], ['tesseract', 8, .9, { density: .3 }], ['knot', 10, .9, {}], ['scroll', 14, .7, { ribs: 0 }], ['orb', 15, .6, {}]];
 
@@ -41,7 +45,7 @@ export function kit(seed) {
   const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: route && route.path }); if (route) actors.push({ part: last.name, i: inst.get(last.name).length / 20 - 1, rank: R(), ...route, f, s: s * last.k, M }); };
   /* somebody who goes round and round */
   const round = (part, l, at, dir, M) => { const s = FIG * R.f(.92, 1.06), i = 1 + Math.floor(at), p = l.path[i], b = l.path[i + 1], f = norm([(b[0] - p[0]) * dir, 0, (b[2] - p[2]) * dir]); put(part, to(M, p), to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: true }); actors.push({ part: last.name, i: inst.get(last.name).length / 20 - 1, rank: 0, path: l.path, loop: l.n, at, dir, f, s: s * last.k, M }); };
-  return { R, put, who, pet, round, B, zk: () => k++, done(keep) { const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })); return { parts, pose: poser(parts, actors), actors: actors.length, cast: actors, baked: B.done(), rings: [], keep }; } };
+  return { R, put, who, pet, round, B, zk: () => k++, done(keep, feel) { const baked = B.done(); if (feel) land(baked, inst, actors); const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })); return { parts, pose: poser(parts, actors), actors: actors.length, cast: actors, baked, rings: [], keep }; } };
 }
 /* stairs with steps on both faces, along any line that is not too steep, with people on each */
 function doubleStairs(q, P, hw, crowd) {
@@ -95,7 +99,7 @@ function plaza(seed, kind) {
   const g = q.done(); g.eyeWide = kind === 'spiral' ? [] : [1.2]; return g;
 }
 
-export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', rooms: 'Gravity rooms', library: 'Infinite library', works: 'Inside the machine', paper: 'Paper world', nave: 'Kaleidoscope cathedral', disco: 'Disco without end', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
+export const PLACES = { stand: 'On its stand', city: 'City', planet: 'Tiny planet', tunnel: 'Tunnel', stairs: 'Endless staircase', hall: 'Apartments', alice: 'Alice hallway', rooms: 'Gravity rooms', library: 'Infinite library', works: 'Inside the machine', paper: 'Paper world', nave: 'Kaleidoscope cathedral', disco: 'Disco without end', funnel: 'Glowing vortex', blocks: 'Falling blocks', bones: 'Coral halls', forest: 'Mushroom forest', canyon: 'Winding canyon', clouds: 'Waves and clouds', mirrors: 'Mirror hall', fair: 'Carnival', deep: 'Fractal world' };
 /* the little planet: how strongly the ground curves away underfoot, or, turned inside out, up and overhead */
 const BALL = 8 * PITCH / TAU, HOLLOW = 9.4; export const ballAt = u => (1 - u) / BALL - u / HOLLOW;
 const SPAN = { planet: { nx: 8, nz: 8, p: PITCH, x: 7, z: 7, fog: [17, 52, .72] }, city: { nx: 8, nz: 20, p: PITCH, x: 8, z: 10, fog: [9, 34, .92] }, tunnel: { nx: 6, nz: 16, p: PITCH, x: 3, z: 8, fog: [9, 26, .95] }, mirrors: { nx: 2, nz: 2, p: 4.5, x: 4, z: 5, fog: [8, 20, .95] }, fair: { nx: NX, nz: NZ, p: PITCH, x: 7, z: 8, fog: [10, 32, .92] } };
@@ -109,7 +113,7 @@ export function dressed(lot, wear) {
   if (!wear) return lot; const o = { ...lot }; for (const [k, [now, usual, most]] of Object.entries(wear)) { if (k === 'plinth') o.plinth = now; else if (k === 'base') { if (now !== 'auto') o.base = now; } else if (k in lot) { const v = lot[k] && usual ? lot[k] * now / usual : lot[k] + Math.max(0, now - usual); o[k] = Math.min(most, WHOLE.has(k) ? Math.round(v) : v); } } return o;
 }
 export class City {
-  constructor() { this.wear = null; this.wears = ''; this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash), rooms: new Rooms(hash), library: new Library(hash), works: new Works(hash), paper: new Paper(hash), nave: new Nave(hash), disco: new Disco(hash) }; }
+  constructor() { this.wear = null; this.wears = ''; this.turned = 0; this.b = null; this.job = null; this.track = track(PITCH); this.doorList = new Map(); this.deep = new Deep(); this.own = { stairs: new Stairs(hash), alice: new Alice(hash), rooms: new Rooms(hash), library: new Library(hash), works: new Works(hash), paper: new Paper(hash), nave: new Nave(hash), disco: new Disco(hash), funnel: new Well(hash, 'woven'), blocks: new Well(hash, 'blocks'), bones: new Bones(hash), forest: new Shroom(hash), canyon: new Canyon(hash), clouds: new Clouds(hash) }; }
   /* the objects are the same in every city, so they are grown once; the seed only decides who stands where */
   build(R, light, step) { if (this.job) return this.job; const run = this.run = {}; return this.job = this.#build(R, light, step, run).catch(e => { if (this.run === run) this.job = null; throw e; }); }
   async #build(R, light, step, run) { const wear = this.wear;
@@ -122,7 +126,7 @@ export class City {
     { const F = rides(kit, doubleStairs), G = {}; for (const [k, g] of Object.entries(F)) G[k] = Array.isArray(g) ? g.map((x, i) => up(x, 180 + i)) : up(g, 200 + k.length); G.rails = rails(kit, this.track).map((q, i) => ({ ...q, W: up(q.g, 230) })); this.rides = G; } await tick();
     { const F = faceParts(kit); this.masks = { post: up(F.post, 170), hung: up(F.hung, 171) }; }
     this.nests = deepParts(kit, doubleStairs).map((L, i) => L.map((g, k) => up(g, 250 + i * 5 + k))); await tick();
-    for (const w of Object.values(this.own)) w.houses = this.hall.houses; this.up = up; this.R = R;
+    for (const w of Object.values(this.own)) w.houses = this.hall.houses; this.up = (g, i) => R.upload(g.host || null, g, g.tone || i, g.far); this.R = R;
     this.sum = b.reduce((s, x) => s + x.share, 0); this.b = b; this.side = side; this.open = open; this.arch = arch; await tick(); return this;
   }
   free() { if (!this.b) { this.job = this.run = null; return; } for (const x of this.b) x.W.free(); for (const W of [...this.side, ...this.arch, this.open, ...Object.values(this.rooms).flat(), ...this.leaf, this.frame, ...Object.values(this.masks), ...this.nests.flat(), ...Object.values(this.rides).flat().map(x => x.W || x)]) W.free(); this.sea.free(); for (const w of Object.values(this.own)) { for (const W of w.W ? Object.values(w.W).flat() : []) W.free(); w.W = null; } this.b = null; this.job = null; }
