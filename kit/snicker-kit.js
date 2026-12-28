@@ -1,5 +1,5 @@
 /*!
- * snicker-kit.js v0.6.0+setups.5 — shared desktop control system for Brad Stefanov (snicker02) apps
+ * snicker-kit.js v0.6.0+setups.6 — shared desktop control system for Brad Stefanov (snicker02) apps
  * Delirium's copy: the shared kit 0.6.0 plus the Simple / My setup / Full setups (opts.levels). Only Delirium loads it;
  * changes to the shared kit on snicker02.github.io have to be brought over by hand.
  * MIT License — Copyright (c) 2026 Brad Stefanov (snicker02)
@@ -22,6 +22,8 @@
  *     export: { render(w, h, mime, quality) -> Promise<Blob>, maxSize },   // standard Export panel in the top bar
  *     presets: [{ name, values }],
  *     onChange(id, value, values) {},
+ *     onEdit(id, value, was, isDefault) {},   // only when the user moved that very control: switch on what it needs with kit.set
+ *     needs(id) -> null | { tag, short, tip, run },  // short: for fields of half the width. A setting without effect just now: it dims, shows tag, and a click calls run
  *     credit: 'Created with help from Claude AI'   // the line under the rail's buttons; false hides it
  *   });
  *   kit.values  kit.get(id)  kit.set(id, v)  kit.setAll(obj)  kit.commit()  kit.randomize([sectionIds])
@@ -70,7 +72,7 @@
 (function () {
   'use strict';
   if (window.SnickerKit) return;
-  var VERSION = '0.6.0+setups.5';
+  var VERSION = '0.6.0+setups.6';
   var PHONE_Q = '(max-width: 760px), (max-height: 500px) and (orientation: landscape)';
 
   var ICONS = {
@@ -439,8 +441,9 @@
     if (L && L.note !== false) setInterval(lvChanged, 600);
 
     /* ---------- change plumbing ---------- */
-    function fire(p) { if (opts.onChange) opts.onChange(p.id, p.value, values); }
+    function fire(p) { if (kit.syncNeeds) kit.syncNeeds(); if (opts.onChange) opts.onChange(p.id, p.value, values); }
     kit.get = function (id) { return params[id] ? params[id].value : undefined; };
+    kit.param = function (id) { return params[id]; };
     kit.set = function (id, v, o) {
       var p = params[id]; if (!p || p.type === 'button') return;
       v = p.coerce(v); if (same(v, p.value)) return;
@@ -509,6 +512,16 @@
 
     /* ---------- cells (one parameter, any number of views) ---------- */
     function starBtn() { return '<button class="sk-star" type="button" tabindex="-1" title="Star: keep this setting on the strip at the bottom of the view">' + icon('star') + '</button>'; }
+    /* a value the user changed right here, not an undo, a preset or the app: the app may switch on what it needs */
+    function hand(p, v) { var was = p.value; kit.set(p.id, v); if (opts.onEdit && !p.internal && !same(was, p.value)) opts.onEdit(p.id, p.value, was, same(p.value, p.dflt)); }
+    /* a setting without effect just now says where it works, and a click goes there */
+    function showNeed(p, w) {
+      var c = w.el, q = opts.needs(p.id) || null, t = c._needEl; c._need = q; c.classList.toggle('sk-need', !!q); if (!q) { if (t) { t.remove(); c._needEl = null; c.title = c._title; } return; }
+      var wide = c.classList.contains('wide'), tag = p.type === 'button' ? '' : wide ? q.tag : q.short || q.tag;
+      if (!t) { t = c._needEl = el('span', 'sk-needt'); c._title = c.title; c.appendChild(t); } if (t.textContent !== tag) t.textContent = tag; if (t.hidden !== !tag) t.hidden = !tag; var tip = p.def.label + ': ' + q.tip; if (c.title !== tip) c.title = tip;
+    }
+    var needT = 0; kit.syncNeeds = function () { if (!opts.needs || needT) return; needT = setTimeout(function () { needT = 0; order.forEach(function (p) { if (p.internal) return; p.views.forEach(function (w) { showNeed(p, w); }); }); }, 30); };
+    if (opts.needs) setInterval(function () { if (!document.hidden) kit.syncNeeds(); }, 700);
     function makeCell(p) {
       var d = p.def, c, w = { el: null, update: function () {} };
       var tip = d.tip ? d.tip : '';
@@ -526,7 +539,7 @@
       } else if (p.type === 'toggle') {
         c = el('div', 'sk-cell sk-tog', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span><span class="sk-dot"></span>');
         c.title = tip || d.label;
-        c.addEventListener('click', function (e) { if (e.target.closest('.sk-star')) return; kit.set(p.id, !p.value); kit.commit(); });
+        c.addEventListener('click', function (e) { if (e.target.closest('.sk-star')) return; hand(p, !p.value); kit.commit(); });
         w.update = function () { c.classList.toggle('is-on', !!p.value); };
       } else if (p.type === 'choice') {
         var total = p.opts.reduce(function (s, o) { return s + o.l.length; }, 0);
@@ -535,7 +548,7 @@
           var seg = c.lastChild;
           p.opts.forEach(function (o, i) {
             var b = el('button', '', esc(o.l)); b.type = 'button'; b.tabIndex = -1;
-            b.addEventListener('click', function () { kit.set(p.id, p.opts[i].v); kit.commit(); });
+            b.addEventListener('click', function () { hand(p, p.opts[i].v); kit.commit(); });
             seg.appendChild(b);
           });
           w.update = function () { for (var i = 0; i < p.opts.length; i++) seg.children[i].classList.toggle('on', p.opts[i].v === p.value); };
@@ -543,7 +556,7 @@
           c = el('div', 'sk-cell sk-pick', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span><span class="sk-val"></span>' + icon('chev', 'sk-chev'));
           var sel = el('select', 'sk-sel'); sel.tabIndex = -1;
           p.opts.forEach(function (o, i) { var op = el('option', '', esc(o.l)); op.value = i; sel.appendChild(op); });
-          sel.addEventListener('change', function () { kit.set(p.id, p.opts[+sel.value].v); kit.commit(); sel.blur(); });
+          sel.addEventListener('change', function () { hand(p, p.opts[+sel.value].v); kit.commit(); sel.blur(); });
           c.appendChild(sel);
           var pv = c.querySelector('.sk-val');
           w.update = function () { pv.textContent = p.fmt(); for (var i = 0; i < p.opts.length; i++) if (p.opts[i].v === p.value) sel.value = i; };
@@ -554,8 +567,8 @@
         c = el('div', 'sk-cell sk-colc', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span><span class="sk-sw" data-theme-keep></span>');
         var inp = el('input', 'sk-colin'); inp.type = 'color'; inp.tabIndex = -1; c.appendChild(inp);
         var sw = c.querySelector('.sk-sw');
-        inp.addEventListener('input', function () { kit.set(p.id, inp.value); });
-        inp.addEventListener('change', function () { kit.set(p.id, inp.value); kit.commit(); });
+        inp.addEventListener('input', function () { hand(p, inp.value); });
+        inp.addEventListener('change', function () { hand(p, inp.value); kit.commit(); });
         w.update = function () { sw.style.background = p.value; c.title = (tip ? tip + '\n' : '') + d.label + '  ' + p.value; if (inp.value !== p.value) inp.value = p.value; };
       } else if (p.type === 'text') {
         c = el('div', 'sk-cell sk-textc wide', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span>'); c.title = tip || d.label;
@@ -563,7 +576,7 @@
         txt.style.cssText = 'flex:1;min-width:0;height:22px;padding:0 6px;font:inherit;color:inherit;background:rgba(127,127,127,.16);border:1px solid rgba(127,127,127,.35);border-radius:4px'; c.appendChild(txt);
         ['pointerdown', 'dblclick', 'keyup'].forEach(function (e) { txt.addEventListener(e, function (x) { x.stopPropagation(); }); });
         txt.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') txt.blur(); });
-        txt.addEventListener('change', function () { kit.set(p.id, txt.value); kit.commit(); txt.value = p.value; });
+        txt.addEventListener('change', function () { hand(p, txt.value); kit.commit(); txt.value = p.value; });
         w.update = function () { if (document.activeElement !== txt) txt.value = p.value; };
       } else if (p.type === 'gradient') {
         c = el('div', 'sk-cell sk-gradc wide', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span>' +
@@ -577,15 +590,15 @@
         function take(rec, how) {
           if (!rec) return;
           var sg = SG(), stops = sg.stops(rec, 24).map(function (x) { return [+(+x.t).toFixed(4), String(x.c).toLowerCase()]; });
-          kit.set(p.id, { name: String(rec.name || 'gradient').replace(/_/g, ' '), stops: stops }); kit.commit();
+          hand(p, { name: String(rec.name || 'gradient').replace(/_/g, ' '), stops: stops }); kit.commit();
           kit.toast((how === 'random' ? 'Random: ' : '') + rec.name + (rec.collection ? ' — ' + rec.collection : ''));
         }
         function pick() { var sg = SG(); if (!sg) return kit.toast('Iris loads from snicker02.github.io; it isn’t reachable here'); sg.pick({ title: d.label }).then(function (r) { take(r, 'pick'); }, function (e) { kit.toast(e.message); }); }
         gw.addEventListener('click', pick);
         c.querySelector('.sk-gbtn').addEventListener('click', pick);
         c.querySelector('.sk-grand').addEventListener('click', function () { var sg = SG(); if (!sg) return pick(); sg.random().then(function (r) { take(r, 'random'); }, function (e) { kit.toast(e.message); }); });
-        c.querySelector('.sk-grev').addEventListener('click', function () { if (!p.value) return; kit.set(p.id, { name: p.value.name, stops: p.value.stops.map(function (x) { return [+(1 - x[0]).toFixed(4), x[1]]; }).reverse() }); kit.commit(); });
-        c.querySelector('.sk-gclr').addEventListener('click', function () { kit.set(p.id, null); kit.commit(); });
+        c.querySelector('.sk-grev').addEventListener('click', function () { if (!p.value) return; hand(p, { name: p.value.name, stops: p.value.stops.map(function (x) { return [+(1 - x[0]).toFixed(4), x[1]]; }).reverse() }); kit.commit(); });
+        c.querySelector('.sk-gclr').addEventListener('click', function () { hand(p, null); kit.commit(); });
         w.update = function () {
           gw.classList.toggle('empty', !p.value);
           c.classList.toggle('no-iris', !SG());
@@ -610,6 +623,15 @@
       var base = w.update;
       w.update = function () { base(); c.classList.toggle('sk-starred', st.stars.indexOf(p.id) >= 0); };
       w.el = c; p.views.push(w); w.update();
+      if (opts.needs && !p.internal) {
+        ['pointerdown', 'click', 'dblclick', 'wheel', 'keydown'].forEach(function (ev) {
+          c.addEventListener(ev, function (e) {
+            var q = c._need; if (!q || e.target.closest('.sk-star')) return; e.stopImmediatePropagation(); if (ev === 'wheel') return; e.preventDefault();
+            if (ev === 'click') q.run();
+          }, { capture: true, passive: ev === 'wheel' });
+        });
+        showNeed(p, w);
+      }
       return c;
     }
 
@@ -632,14 +654,14 @@
           var k = (ev.shiftKey ? 0.1 : (ev.ctrlKey || ev.metaKey || ev.altKey) ? 5 : 1) / Math.max(220, c.offsetWidth * 1.6);
           n += (ev.clientX - lastX) * k; lastX = ev.clientX;
           if (p.def.wrap) n -= Math.floor(n); else n = clamp(n, 0, 1);
-          kit.set(p.id, p.denorm(n));
+          hand(p, p.denorm(n));
         }
         function up(ev) {
           if (ev.pointerId !== id) return;
           c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
           if (moved) { ghost(c, false); endEdit(p); return; }
           if (ev.type !== 'pointerup' || dead) return;
-          if (clickT) { clearTimeout(clickT); clickT = 0; kit.set(p.id, p.adopt ? p.adoptDefault() : p.dflt); endEdit(p); }
+          if (clickT) { clearTimeout(clickT); clickT = 0; hand(p, p.adopt ? p.adoptDefault() : p.dflt); endEdit(p); }
           else clickT = setTimeout(function () { clickT = 0; edit(c, p); }, 240);
         }
         c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -654,7 +676,7 @@
           if (p.def.wrap) n2 -= Math.floor(n2);
           v = p.denorm(n2); if (p.coerce(v) === p.value) v = p.value + dir * p.step;
         }
-        kit.set(p.id, v); commitSoon(p);
+        hand(p, v); commitSoon(p);
       }, { passive: false });
     }
 
@@ -665,7 +687,7 @@
       var done = false;
       function finish(ok) {
         if (done) return; done = true;
-        if (ok) { var v = parseFloat(inp.value.replace(',', '.')); if (isFinite(v)) { kit.set(p.id, v); endEdit(p); } }
+        if (ok) { var v = parseFloat(inp.value.replace(',', '.')); if (isFinite(v)) { hand(p, v); endEdit(p); } }
         inp.remove();
       }
       inp.addEventListener('keydown', function (e) {

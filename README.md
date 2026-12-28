@@ -17,6 +17,7 @@ Color and ornament inspired by art by **Charlie Lakel**. Created with help from 
 - **Bare window** decides how much of the form stays visible.
 - **Escher gravity** gives the object more than one "up": staircases have steps on both faces with people on each, some flights run sideways, and people walk the walls, the hoop and the rings. At 0 everybody stands upright and the stairs are ordinary ones.
 - **Base and wheel shape** follows the form by itself, or can be round, triangular, square, hexagonal or octagonal.
+- **No dead settings**: moving a setting switches on whatever it needs, and one Undo takes both back. A dimmed setting shows where it works; click it to go there. In worlds with buildings, **Growth** and **Structure** reshape them, which takes a few seconds; **Buildings follow Growth and Structure** turns that off again.
 - **Your own words**, in the **Shape** tab: type a name or a short word, up to 24 letters, and the machinery, stairs and people grow over its letters. **Poster** and **Copy link** keep it.
 - **Scrolls** are arms that rise out of round openings, sweep over the form and coil up or dive back in. In motion they grow in and out.
 - **Critters** are odd animals: beetles, snails and eyeball spiders climb anything, birds in top hats, walking fish, eyeball cats and crowned frogs keep to the floors and stairs. **Odd gizmos** swaps some of the parts for teapots, televisions, gramophones, clocks, fans, bells, hourglasses, governors, telescopes and cuckoo clocks.
@@ -80,6 +81,7 @@ Tests: `node tools/darktest.mjs maths|page|save|phone|landscape|lost|button|worl
 
 ## Changelog
 
+- **2.22.0** — Settings no longer do nothing in silence. Move one that needs something else, like a lens, ink drawing or motion, and that is switched on with it. A setting that belongs to another world says which one, and a click takes you there. New too: **Growth** and **Structure** now shape the buildings in the city and other worlds.
 - **2.21.0** — Type a name or a word and the machinery grows over your letters. New too are weather, with snow, rain and puddles, fog and falling leaves; colors that drift slowly from palette to palette or through an Iris gradient; shadows with lives of their own; and people who now and then grow into giants. Six new looks show them.
 - **2.20.0** — Any gradient from Iris can color your picture now: pick one from your own library or its collections in the Colors tab, or take a random one. Palettes of Delirium can be saved to Iris too.
 - **2.19.0** — Videos have music now. Play a song and save a video: the song is in it, from the moment you are hearing, and the picture moves to it just as it does on the screen. Works for ordinary videos, keyframes and perfect loops.
