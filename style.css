@@ -21,3 +21,5 @@ body.sk-simple #hint, body.sk-mysetup #hint { bottom: calc(84px + env(safe-area-
 /* in the Darkroom's frame: nothing but the picture */
 html.ep-bare, html.ep-bare body { background: #0c0c0e !important; } html.ep-bare body, html.ep-bare body * { visibility: hidden !important; }
 html.ep-bare #cv { visibility: visible !important; position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #0c0c0e; }
+/* fullscreen for a 3D screen: nothing may lie over the two pictures */
+#viewer.ep-only > *:not(#cv) { display: none !important; }
