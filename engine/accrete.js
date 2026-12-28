@@ -3,19 +3,21 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.26.0';
-import { Builder, Z, zone } from './build.js?v=2.26.0';
-import { outline } from './host.js?v=2.26.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.26.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.26.0';
-import { somebody, feet } from './people.js?v=2.26.0';
-import { SHROOMS, PLANTS } from './flora.js?v=2.26.0';
-import { strokes } from './words.js?v=2.26.0';
-import { settle } from './settle.js?v=2.26.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.26.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.27.0';
+import { Builder, Z, zone } from './build.js?v=2.27.0';
+import { outline } from './host.js?v=2.27.0';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.27.0';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.27.0';
+import { somebody, feet } from './people.js?v=2.27.0';
+import { SHROOMS, PLANTS } from './flora.js?v=2.27.0';
+import { strokes } from './words.js?v=2.27.0';
+import { settle } from './settle.js?v=2.27.0';
+import { serpents, serpentSkin, together, mouths, pearls, terraces, crowd } from './growths.js?v=2.27.0';
+import { route, fixed, coilSkin } from './coils.js?v=2.27.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 export const FIG = .205, RISE = .052, RUN = .072, TREAD = .011;      // TREAD: how far the plate of a step stands above its line
+const THIN = .10;
 export const GEAR_TEETH = { gear12: 12, gear20: 20, gear32: 32 };
 
 /* a vector given in a figure's own axes M, in the space of the object */
@@ -62,7 +64,7 @@ export function poser(parts, actors) {
 }
 
 export function grow(host, S) {
-  const R = rng(S.seed), hf = host.field, G = hf.copy(), floor = host.floor;
+  const R = rng(S.seed), hf = host.field, G = (host.shell || hf).copy(), floor = host.floor;
   const inst = new Map(), B = new Builder(), rings = [];
   let kz = 1, last = null; const kk = () => (kz = kz % 60000 + 1);
   const put = (part, p, X, Y, W, s, o) => {
@@ -189,6 +191,7 @@ export function grow(host, S) {
     walks.push({ line, T, out, hw, M });
     if (two) { const O = over(M), turn = q => [q[0], -q[1], -q[2]]; walks.push({ line: line.map(q => turn([q[0], q[1] - TH, q[2]])), T: T.map(turn), out: out.map(turn), hw, M: O, under: true }); }
   };
+  const terrace = S.crowds > 0 ? terraces({ S, G, floor, B, kk, host, smoothMax }, S.crowds) : null;
   const F = [[-1.02, 1, 0, .98, .34], [-1.5, -1, 0, .95, .27], [1.9, 1, .30, 1.0, .24], [2.6, -1, .30, .95, .22], [.7, -1, 0, .32, .24]], topY = host.top || 1.45;
   for (let i = 0; i < Math.min(F.length, S.stairs); i++) { const f = F[i], j = i ? R.f(-.35, .35) : R.f(-.12, .12); flight(f[0] + j, f[1], mix(floor, topY, f[2]) + .01, mix(floor, topY, f[3]), f[4] * S.stairW, .012); }
   /* more flights, for which a side of the object is up */
@@ -260,6 +263,8 @@ export function grow(host, S) {
     tapes.push(P); P.forEach((p, j) => { if (j % 4 === 0) lanes.push([...p, w * 1.15 + .02]); });
   }
 
+  const snakes = S.serpents > 0 ? serpents({ S, hf, floor, host, lanes, inLane, smoothMax }, Math.round(S.serpents)) : null;
+
   /* ── scrolls: arms out of round mouths. They move, so nothing may grow on them ── */
   const coils = [];
   for (let k = 0; k < S.coils; k++) {
@@ -279,6 +284,7 @@ export function grow(host, S) {
     c.P.forEach((p, j) => { if (j % 2 === 0) lanes.push([...p, c.W[j] * 1.25]); });
   }
 
+  if (S.maws > 0) mouths({ S, G, floor, put, frame, lanes, inLane, bare, spot, seat, room }, S.maws, coils);
   (host.whorls || []).forEach((w, i) => coils.push(fixed(w, i < 2)));
 
   /* ── parts, large to small ── */
@@ -533,7 +539,16 @@ export function grow(host, S) {
     const id = R.pick(walks2 ? WALKERS : CLIMBERS); if (walks2) { const a = R() * TAU, P = stroll(q.p, a), M = standing(UP, [Math.sin(a), 0, Math.cos(a)]); if (P) beast(id, q.p, M, { path: P, at: 0, dir: 1 }); else if (i > 300) { room('folk', q.p, .07, 0)(); beast(id, q.p, M); } else continue; } else { const way = climb(q.p, q.n); if (!way) continue; const M = standing(q.n); beast(id, q.p, M, way); } k++;
   }
 
+  if (S.pearls > 0) pearls({ S, hf, G, floor, put, bare, inLane, host }, S.pearls, S.lean);
+  if (terrace) crowd({ S, G, floor, inLane }, terrace, S.crowds, S.lean, who);
+  /* openwork: pearls round the larger openings, and inside, balls that shine and a winding stair */
+  if (host.lace) {
+    const R5 = rng(S.seed * 23 + 7), sd = Math.floor(R5() * 60000); for (const q of host.holes) { if (q[3] < .075) continue; const c = q.slice(0, 3), n = hf.grad(c, .08), u = perp(n), v = cross(n, u), r = q[3] + .013, N = Math.round(TAU * r / .031); for (let i = 0; i < N; i++) { const a = i / N * TAU, p = hf.settle(mad(mad(c, u, Math.cos(a) * r), v, Math.sin(a) * r), .002); if (G.sd(mad(p, hf.grad(p), .03)) < .008 || inLane(p, 0) || p[1] < floor + .02) continue; put(i % 6 ? 'pearl' : 'rivet', p, ...frame(hf.grad(p)), i % 6 ? .0125 : .016, { seed: sd + (i % 6 ? i % 2 : 5) }); } }
+    host.inside.forEach((q, i) => { const c = q.slice(0, 3), r = q[3] * (i ? .62 : .5), z = zone(14, (i * 5 + S.seed) % 12); put('ball', c, [1, 0, 0], UP, [0, 0, 1], r, { house: i % 2 ? 2 : 3, tile: 2 }); for (let k = 0; k < 7; k++) { const d = norm([R5.f(-1, 1), R5.f(-1, 1), R5.f(-1, 1)]), p = mad(c, d, r + R5.f(.03, .12)); if (hf.sd(p) < -THIN) B.sphere(p, R5.f(.018, .04), 8, 12, z); } });
+    const b = host.inside[0]; if (b && b[3] > .3) { const rr = b[3] * .80, w = b[3] * .17, z1 = zone(Z.ORN, kk()), z2 = zone(Z.METAL, kk()), da = RUN / rr; let y = floor + .02, k = 0, on = [], rail = []; const endRail = () => { if (rail.length > 3) B.tube(rail, .008, 6, z2, { tu: 1 }); rail = []; };
+      for (let a = R5() * TAU; y < 1.9 && k < 160; a += da, y += RISE, k++) { const o = [Math.sin(a), 0, Math.cos(a)], t = [Math.cos(a), 0, -Math.sin(a)], p = [b[0] + o[0] * rr, y, b[2] + o[2] * rr]; if (hf.sd(p) > -.12 || hf.sd(mad(p, UP, .2)) > -.10) { endRail(); continue; } B.box(p, mul(t, RUN * .62), [0, RISE * .55, 0], mul(o, w), z1, .006); rail.push(add(mad(p, o, -w * .9), [0, .15, 0])); if (k % 2 === 0) rod(mad(p, o, -w * .9), add(mad(p, o, -w * .9), [0, .15, 0]), .005, { metal: 1 }); if (R5() < .16 * S.people) { const m = R5.ok(.5) ? 1 : -1; who(R5.ok(.7) ? 'stand' : 'point', mad(p, UP, RISE * .55), mul(t, m), null); } } endRail(); }
+  }
   const baked = B.done(); folk -= settle(host, baked, inst, actors); for (let i = actors.length; i--;) if (actors[i].s < 1e-3) actors.splice(i, 1);
   const parts = [...inst].map(([name, a]) => ({ name, data: new Float32Array(a), n: a.length / 20 })), pose = poser(parts, actors);
-  return { beasts, eyeWide, field: G, odd: actors.filter(a => a.M || a.ups).length, coils: coils.length ? coilSkin(coils) : null, nCoils: coils.length - (host.whorls || []).length, pose, actors: actors.length, cast: actors, parts, baked, rings, folk, count: parts.reduce((s, p) => s + p.n, 0) };
+  return { beasts, eyeWide, field: G, odd: actors.filter(a => a.M || a.ups).length, coils: together(coils.length ? coilSkin(coils) : null, snakes ? serpentSkin(snakes) : null), nCoils: coils.length - (host.whorls || []).length, pose, actors: actors.length, cast: actors, parts, baked, rings, folk, count: parts.reduce((s, p) => s + p.n, 0) };
 }
