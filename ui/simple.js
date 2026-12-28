@@ -83,7 +83,7 @@ export class Panel {
   show(key) {
     this.tab = key; const t = this.now; this.list.textContent = ''; this.marks = []; this.dials = [];
     for (const [label, items] of t.groups()) {
-      if (!items.length) continue; if (items[0].slide) { this.list.append(this.dial(label, items[0].slide)); continue; } const row = h('div', { class: items[0].chip ? 'sb-chips' : 'sb-row' }), head = label ? h('h3', { text: label }) : h('h3', { class: 'sb-gap' });
+      if (!items.length) continue; if (items[0].slide) { this.list.append(this.dial(label, items[0].slide)); continue; } if (items[0].write) { this.list.append(this.write(label, items[0].write)); continue; } const row = h('div', { class: items[0].chip ? 'sb-chips' : 'sb-row' }), head = label ? h('h3', { text: label }) : h('h3', { class: 'sb-gap' });
       for (const it of items) {
         const im = it.live ? h('canvas', { class: 'sb-live', width: 240, height: 150 }) : it.file ? h('img', { alt: '', loading: 'lazy', width: 240, height: 150, src: `thumbs/${it.file}.jpg?v=${this.version}` }) : null;
         if (im && !it.live) im.addEventListener('error', () => im.remove());
@@ -97,6 +97,11 @@ export class Panel {
   dial(label, s) {
     const id = 'sb-dial-' + label.replace(/\W+/g, '-').toLowerCase(), r = h('input', { type: 'range', id, min: 0, max: 1, step: s.step || .01 });
     r.addEventListener('input', () => { s.set(+r.value); this.mark(); }); r.addEventListener('change', () => { s.done(); this.mark(); }); this.dials.push([r, s]); return h('div', { class: 'sb-dial' }, h('label', { for: id, text: label }), r, h('div', { class: 'sb-ends' }, s.ends.map((t) => h('span', { text: t }))));
+  }
+  // a line to type in: { get, set, max, hint, go: what its button says }
+  write(label, s) {
+    const id = 'sb-write-' + label.replace(/\W+/g, '-').toLowerCase(), i = h('input', { type: 'text', id, maxlength: s.max, placeholder: s.hint, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' }), done = () => { i.blur(); s.set(i.value); i.value = s.get(); this.mark(); };
+    i.value = s.get(); for (const e of ['keydown', 'keyup']) i.addEventListener(e, (x) => { if (x.key === 'Escape') return; x.stopPropagation(); if (e === 'keydown' && x.key === 'Enter' && !x.isComposing) done(); }); return h('div', { class: 'sb-write' }, h('label', { for: id, text: label }), h('div', {}, i, h('button', { type: 'button', class: 'sb-c', onclick: done, text: s.go })));
   }
   // lights what is on, also after Undo
   mark() { for (const [r, s] of this.dials) { const v = s.get(); if (+r.value !== v) r.value = v; } const cur = this.now.current ? this.now.current() : null; for (const [b, it, row, head] of this.marks) { const on = it.on ? !!it.on() : it.key === cur; b.classList.toggle('cur', on); b.setAttribute('aria-pressed', on); if (it.gone) b.style.display = it.gone() ? 'none' : ''; if (it.label) b.lastChild.textContent = it.label(); if (it.show) row.hidden = head.hidden = !it.show(); } }

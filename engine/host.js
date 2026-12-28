@@ -4,8 +4,8 @@
    signed distances that parts query. The field is also what makes growth
    accrete: every placed part is stamped into it, so the next part finds the
    surface of the machinery, not only the surface of the host. */
-import { surfaceNets, dress, zone, Z } from './build.js?v=2.20.0';
-import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.20.0';
+import { surfaceNets, dress, zone, Z } from './build.js?v=2.22.0';
+import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.22.0';
 
 /* ── distance functions ── */
 const H = Math.hypot, abs = Math.abs, max = Math.max, min = Math.min;
@@ -274,7 +274,7 @@ export class Field {
 }
 
 /* area-weighted sampling of a triangle mesh */
-function sampler(pos, idx) {
+export function sampler(pos, idx) {
   const n = idx.length / 3, cum = new Float32Array(n); let s = 0;
   const P = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
   for (let t = 0; t < n; t++) { const a = P(idx[t * 3]), b = P(idx[t * 3 + 1]), c = P(idx[t * 3 + 2]); s += len(cross(sub(b, a), sub(c, a))) / 2; cum[t] = s; }
@@ -289,7 +289,7 @@ function sampler(pos, idx) {
 }
 
 /* how open each vertex is to the air, kept in the unused uv: 1 on a brow, 0 deep in a socket */
-function hollows(m, F) {
+export function hollows(m, F) {
   for (let i = 0; i < m.v.length; i += 9) {
     const p = [m.v[i], m.v[i + 1], m.v[i + 2]], n = [m.v[i + 3], m.v[i + 4], m.v[i + 5]];
     m.v[i + 7] = clamp(Math.min((F.sd(mad(p, n, .12)) / .12 + F.sd(mad(p, n, .30)) / .30) / 2, .1 + F.sd(mad(p, n, .45)) / .40), 0, 1);

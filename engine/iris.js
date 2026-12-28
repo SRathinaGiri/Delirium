@@ -10,22 +10,37 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /* a value somebody else may have written: is it a gradient? */
 export const isIris = v => v === null || !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every(k => k === 'name' || k === 'stops') && typeof v.name === 'string' && v.name.length <= 120 && Array.isArray(v.stops) && v.stops.length > 0 && v.stops.length <= 24 && v.stops.every((s, i, l) => Array.isArray(s) && s.length === 2 && typeof s[0] === 'number' && s[0] >= 0 && s[0] <= 1 && (!i || s[0] >= l[i - 1][0]) && typeof s[1] === 'string' && HEX.test(s[1]));
 const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
-function make(g, deal) {
+function make(g, deal, go = 0) {
   const st = g.stops.map(([t, c]) => [t, lab(c)]), at = t => { let i = 0; while (i < st.length - 1 && st[i + 1][0] < t) i++; const a = st[i], b = st[Math.min(st.length - 1, i + 1)]; return mix(a[1], b[1], b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0); };
   /* the pieces, evenly by how much the color changes, so that a long flat stretch does not take all the places */
   const F = Array.from({ length: 129 }, (_, i) => at(i / 128)), run = [0]; for (let i = 1; i < F.length; i++) run.push(run[i - 1] + Math.hypot(...F[i].map((v, k) => v - F[i - 1][k])) + .0015); const end = run.at(-1), seat = u => { const d = clamp(u, 0, 1) * end; let i = 1; while (i < 128 && run[i] < d) i++; return mix(F[i - 1], F[i], (d - run[i - 1]) / (run[i] - run[i - 1])); };
+  /* forwards to the end of it, and back again */
+  const there = u => 1 - Math.abs(1 - ((u % 2) + 2) % 2);
   const of = q => ({ L: q[0], C: Math.hypot(q[1], q[2]), h: Math.atan2(q[2], q[1]) }), all = Array.from({ length: 48 }, (_, i) => ({ ...of(seat(i / 47)), u: i / 47 })), by = f => all.slice().sort((a, b) => f(a) - f(b));
   /* n of them that score well and differ from one another */
   const far = (a, b) => Math.hypot((a.L - b.L) * .6, a.C * Math.cos(a.h) - b.C * Math.cos(b.h), a.C * Math.sin(a.h) - b.C * Math.sin(b.h)), pick = (n, f, k) => { const got = []; while (got.length < n) { let top = null; for (const q of all) { const s = f(q) + k * Math.min(.25, got.length ? Math.min(...got.map(p => far(p, q))) : .1); if (!top || s > top.s) top = { q, s }; } got.push(top.q); } return got; };
   const dark = pick(3, q => -q.L, 2.2).map((q, i) => hex([.24, .27, .30][i], clamp(q.C, 0, .09), q.h)), light = by(q => -q.L), pale = light[Math.min(9, light.length - 1)];
   const host = [hex(.90, clamp(light[0].C * .5, 0, .055), light[0].h), hex(.85, clamp(pale.C * .6, 0, .06), pale.h)], lights = [hex(.965, clamp(light[0].C * .3, 0, .025), light[0].h), hex(.945, clamp(pale.C * .4, 0, .03), pale.h)];
   /* bodies: right across it, in an order that keeps neighbors apart. Where it is all of one lightness, some are lifted and some lowered */
-  const six = Array.from({ length: 6 }, (_, i) => of(seat((i + .5) / 6))), Ls = six.map(q => q.L), wide = Math.max(...Ls) - Math.min(...Ls), lift = clamp(1 - wide / .34, 0, 1), n = Math.abs(Math.floor(deal)) || 0, order = [0, 3, 1, 4, 2, 5].map((_, i, l) => l[(i * (n % 2 ? 5 : 1) + n) % 6]), wave = [-.02, .17, -.15, .08, -.09, .22];
+  const six = Array.from({ length: 6 }, (_, i) => of(seat(there((i + .5) / 6 + go)))), Ls = six.map(q => q.L), wide = Math.max(...Ls) - Math.min(...Ls), lift = clamp(1 - wide / .34, 0, 1), n = Math.abs(Math.floor(deal)) || 0, order = [0, 3, 1, 4, 2, 5].map((_, i, l) => l[(i * (n % 2 ? 5 : 1) + n) % 6]), wave = [-.02, .17, -.15, .08, -.09, .22];
   const body = order.map((k, i) => { const q = six[k], L = .60 + .26 * Math.tanh((q.L + (clamp(q.L, .53, .62) - q.L + wave[(i + (n >> 1)) % 6]) * lift - .60) / .30); return hex(L, Math.min(q.C * 1.05, .22), q.h); });
   const mid = by(q => Math.abs(q.L - .70) - q.C * .8), metal = [hex(.75, clamp(mid[0].C, 0, .125), mid[0].h), hex(.60, clamp(mid[0].C, 0, .105), mid[0].h)];
   /* accents are its strongest colors, lit up */
-  const five = pick(5, q => q.C * 1.4 - Math.abs(q.L - .68) * .25, 2.4), accent = five.map((_, i) => { const q = five[(i + n) % 5]; return hex(clamp(q.L + .06, .62, .88) + (lift > .5 ? [.0, .1, -.06, .14, .04][i] * lift : 0), Math.min(q.C * 1.25, .27), q.h); });
+  const five = pick(5, q => q.C * 1.4 - Math.abs(q.L - .68) * .25, 2.4), accent = five.map((_, i) => { const w = go * 5, k = Math.floor(w), e = w - k, A = five[(i + n + k) % 5], B = five[(i + n + k + 1) % 5], q = e ? of(mix([A.L, A.C * Math.cos(A.h), A.C * Math.sin(A.h)], [B.L, B.C * Math.cos(B.h), B.C * Math.sin(B.h)], e * e * (3 - 2 * e))) : A; return hex(clamp(q.L + .06, .62, .88) + (lift > .5 ? [.0, .1, -.06, .14, .04][i] * lift : 0), Math.min(q.C * 1.25, .27), q.h); });
   const deep = by(q => q.L)[0]; return { name: g.name, void: hex(clamp(deep.L, .16, .25), clamp(deep.C, 0, .075), deep.h), glow: hex(.89, clamp(light[0].C, 0, .11), light[0].h), cols: [...dark, ...host, ...body, ...lights, ...metal, ...accent] };
 }
 /* the same object for the same gradient: the card is only told about new colors when there are some */
 const kept = new Map(); export function paletteOf(g, deal = 0) { const k = deal + JSON.stringify(g.stops) + g.name; let p = kept.get(k); if (p) kept.delete(k); else p = make(g, deal); kept.set(k, p); if (kept.size > 24) kept.delete(kept.keys().next().value); return p; }
+
+/* ── colors that drift ── u: how far, in steps of one palette. Through a gradient the bodies and accents wander along it, there and
+   back; without one a palette turns into the next. Light ones only turn into light ones and dark into dark, so nothing ever flashes */
+const between = (a, b, e) => { const [L, x, y] = mix(lab(a), lab(b), e); return hex(clamp(L, 0, 1), Math.hypot(x, y), Math.atan2(y, x)); }, bright = p => lab(p.void)[0] > .6, ORDER = new Map(); let now = null;
+export function drifting(q, u, PALETTES) {
+  const s = Math.round(Math.max(0, u) * 900) / 900, base = q.iris ? paletteOf(q.iris, q.deal) : PALETTES[q.palette]; if (!s) return base; const key = (q.iris ? JSON.stringify(q.iris.stops) + q.deal : q.palette) + '|' + s; if (now && now.key === key) return now.p; let p;
+  if (q.iris) p = make(q.iris, q.deal, s / 4 % 10);
+  else {
+    let L = ORDER.get(q.palette); if (!L) { const all = Object.keys(PALETTES), i = all.indexOf(q.palette); ORDER.set(q.palette, L = all.map((_, k) => all[(i + k * 5) % all.length]).filter((k, j, l) => l.indexOf(k) === j && (j === 0 || k !== 'mono' && bright(PALETTES[k]) === bright(base)))); }
+    const i = Math.floor(s), e = s - i, w = e * e * (3 - 2 * e), a = PALETTES[L[i % L.length]], b = PALETTES[L[(i + 1) % L.length]]; p = { name: base.name, void: between(a.void, b.void, w), glow: between(a.glow, b.glow, w), cols: a.cols.map((c, k) => between(c, b.cols[k], w)) };
+  }
+  now = { key, p }; return p;
+}
