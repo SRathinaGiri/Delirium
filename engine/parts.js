@@ -1,14 +1,14 @@
 /* parts.js — the machine vocabulary. Every part stands on y = 0 and grows
    along +Y, so placing it on a surface is only a matter of pointing Y along the
    normal. Unit footprint: radius 1 (gears: pitch radius 1). */
-import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.25.1';
-import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.25.1';
-import { fractalParts } from './fractals.js?v=2.25.1';
-import { maskPart } from './faces.js?v=2.25.1';
-import { peopleParts, PEOPLE } from './people.js?v=2.25.1';
-import { critterParts } from './critters.js?v=2.25.1';
-import { floraParts } from './flora.js?v=2.25.1';
-import { skullRaw } from './host.js?v=2.25.1';
+import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.27.0';
+import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.27.0';
+import { fractalParts } from './fractals.js?v=2.27.0';
+import { maskPart } from './faces.js?v=2.27.0';
+import { peopleParts, PEOPLE } from './people.js?v=2.27.0';
+import { critterParts } from './critters.js?v=2.27.0';
+import { floraParts } from './flora.js?v=2.27.0';
+import { skullRaw } from './host.js?v=2.27.0';
 
 const TAU = Math.PI * 2, X = [1, 0, 0], Y = [0, 1, 0], W = [0, 0, 1];
 const O = k => zone(Z.ORN, k), P = k => zone(Z.PLAIN, k), M = k => zone(Z.METAL, k), D = k => zone(Z.MEDAL, k), B = k => zone(Z.BAND, k), K = k => zone(Z.DARK, k);
@@ -82,6 +82,13 @@ export function buildParts() {
   });
   T.dome = make(b => { b.lathe([[1.12, 0], [1.12, .1], [.95, .12]], 32, M(1)); bolts(b, 12, 1.03, .1, .045, P(2)); b.turn(domeProf(.94, .72, .1), 10, 32, O(3), { tu: 6, tv: 2 }); b.lathe([[.16, .80], [.16, .9], [0, .96]], 12, M(4)); });
   T.gauge = make(b => { b.lathe([[1, 0], [1, .34], [1.12, .36], [1.12, .50], [.98, .56], [.92, .46], [.92, .46, D(2)], [0, .46]], 32, M(1)); bolts(b, 8, 1.02, .53, .035, P(3)); b.box([.22, .52, .18], [.42, 0, .34], [0, .015, 0], [-.03, 0, .04], K(4), 0); b.lathe([[.09, .46], [.09, .58], [0, .6]], 10, M(5)); });
+  T.bead = make(b => b.sphere([0, 0, 0], 1, 7, 10, zone(10, 2)));
+  T.maw = make(b => {     // a round mouth: thick lips, ring within ring of teeth, and a throat
+    b.turn(u => { const a = -.5 + u * 3.9; return [.94 + .14 * Math.cos(a), .16 + .20 * Math.sin(a)]; }, 12, 44, zone(Z.SCROLL, 3), { tu: 1, tv: 5 }); b.lathe([[1.10, -.12], [1.06, .10]], 40, B(4), { tu: 30, tv: 1 });
+    b.turn(u => [.84 * (1 - u * .78), .20 - u * .42], 8, 36, zone(Z.DARK, 6), { tu: 8, tv: 2 }); b.lathe([[.20, -.22], [0, -.22]], 20, zone(Z.DARK, 6)); for (const [r, y] of [[.60, .06], [.38, -.08]]) b.lathe([[r + .035, y - .02], [r, y + .05], [r - .035, y - .02]], 32, P(5));
+    const tooth = (a, r, y, l, w, z) => { const o = ring(a), t = [-o[2], 0, o[0]], c = add(mul(o, r), [0, y, 0]), d = [-o[0] * .80, .60, -o[2] * .80], tip = add(c, mul(d, l)), n = [-o[0] * .6, .8, -o[2] * .6]; b.quad(add(c, mul(t, w)), add(c, mul(t, -w)), tip, tip, z); const up = add(c, mul(n, w * 1.2)); for (const s of [1, -1]) { const q = add(c, mul(t, w * s)); s > 0 ? b.quad(q, up, tip, tip, z) : b.quad(up, q, tip, tip, z); s < 0 ? b.quad(q, up, tip, tip, z) : b.quad(up, q, tip, tip, z); } };
+    for (const [n, r, y, l, w] of [[13, .86, .24, .52, .135], [11, .60, .08, .34, .10], [8, .38, -.06, .24, .08]]) for (let i = 0; i < n; i++) tooth((i + n % 4 / 4) / n * TAU, r, y, l, w, zone(Z.BONE, 7));
+  });
   T.medal = make(b => { b.lathe([[1, 0], [1, .12], [.93, .18], [.86, .12], [.86, .12, D(1)], [0, .12]], 36, M(2)); for (let i = 0; i < 16; i++) b.sphere(add(mul(ring(i / 16 * TAU), .93), [0, .17, 0]), .06, 5, 6, P(3)); });
   T.sun = make(b => {      // sunburst boss
     for (let i = 0; i < 20; i++) { const d = ring(i / 20 * TAU), t = cross(Y, d), L = i % 2 ? .98 : 1.3, w = .10; const a = mad(mul(d, .5), t, w), c = mad(mul(d, .5), t, -w), e = mul(d, L), h = [d[0] * .6, .20, d[2] * .6]; const z = i % 2 ? M(1) : P(2), f = [[.5, .5], [.5, .5], [.5, .5], [.5, .5]]; b.quad(a, h, e, e, z, f); b.quad(h, c, e, e, z, f); }

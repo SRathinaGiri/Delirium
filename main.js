@@ -1,34 +1,37 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.25.1';
-import { buildParts } from './engine/parts.js?v=2.25.1';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.25.1';
-import { grow } from './engine/accrete.js?v=2.25.1';
-import { PALETTES } from './engine/palette.js?v=2.25.1';
-import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.25.1';
-import { wordHost, cleaned, MOST } from './engine/words.js?v=2.25.1';
-import { paletteOf, drifting } from './engine/iris.js?v=2.25.1';
-import { createRenderer } from './engine/render.js?v=2.25.1';
-import { faceRing } from './engine/faces.js?v=2.25.1';
-import { moments } from './engine/render.js?v=2.25.1';
-import { tapeOf } from './engine/tape.js?v=2.25.1';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.25.1';
-import { course } from './engine/path.js?v=2.25.1';
-import { deepCourse, isView } from './engine/deep.js?v=2.25.1';
-import { Keys } from './ui/keys.js?v=2.25.1';
-import { Trip } from './engine/trip.js?v=2.25.1';
-import { Sea } from './engine/sea.js?v=2.25.1';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.25.1';
-import { Ear } from './engine/sound.js?v=2.25.1';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.25.1';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.25.1';
-import { LAYS } from './engine/relief.js?v=2.25.1';
-import { Picture } from './engine/picture.js?v=2.25.1';
-import { WAYS, TAGS, paired, plan, eyesFor, eyeOf, join } from './engine/stereo.js?v=2.25.1';
-import { vrThere, enterVR } from './engine/vr.js?v=2.25.1';
-import { Poster } from './ui/poster.js?v=2.25.1';
-import { pack, unpack, usable } from './engine/link.js?v=2.25.1';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.27.0';
+import { buildParts } from './engine/parts.js?v=2.27.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.27.0';
+import { Grotto } from './engine/grotto.js?v=2.27.0';
+import { laced, LACES } from './engine/lace.js?v=2.27.0';
+import { grow } from './engine/accrete.js?v=2.27.0';
+import { PALETTES } from './engine/palette.js?v=2.27.0';
+import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.27.0';
+import { LIGHTS5 } from './engine/ribbons.js?v=2.27.0';
+import { wordHost, cleaned, MOST } from './engine/words.js?v=2.27.0';
+import { paletteOf, drifting } from './engine/iris.js?v=2.27.0';
+import { createRenderer } from './engine/render.js?v=2.27.0';
+import { faceRing } from './engine/faces.js?v=2.27.0';
+import { moments } from './engine/render.js?v=2.27.0';
+import { tapeOf } from './engine/tape.js?v=2.27.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.27.0';
+import { course } from './engine/path.js?v=2.27.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.27.0';
+import { Keys } from './ui/keys.js?v=2.27.0';
+import { Trip } from './engine/trip.js?v=2.27.0';
+import { Sea } from './engine/sea.js?v=2.27.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.27.0';
+import { Ear } from './engine/sound.js?v=2.27.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.27.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.27.0';
+import { LAYS } from './engine/relief.js?v=2.27.0';
+import { Picture } from './engine/picture.js?v=2.27.0';
+import { WAYS, TAGS, paired, plan, eyesFor, eyeOf, join } from './engine/stereo.js?v=2.27.0';
+import { vrThere, enterVR } from './engine/vr.js?v=2.27.0';
+import { Poster } from './ui/poster.js?v=2.27.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.27.0';
 
-const VERSION = '2.25.1', $ = id => document.getElementById(id);
+const VERSION = '2.27.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -92,7 +95,7 @@ const sections = [
     { id: 'load', label: 'Load OBJ or STL', wide: true, run: () => fileIn.click() },
     { id: 'zup', label: 'Model is Z-up', value: false, norand: true, wide: true },
     p('mturn', 'Turn the model', 0, -180, 180, { ...I, unit: '°', norand: true, wide: true }),
-    p('bare', 'Bare window', 1, 0, 1.8, WD), p('patch', 'Patchwork', 1.5, .4, 4), p('hostTile', 'Pattern size', 3.4, 1, 9, WD)] },
+    p('bare', 'Bare window', 1, 0, 1.8, WD), p('patch', 'Patchwork', 1.5, .4, 4), p('hostTile', 'Pattern size', 3.4, 1, 9, WD), p('lace', 'Openwork', 0, 0, 1, { norand: true, wide: true }), { id: 'laceK', label: 'Openwork style', value: 'round', options: opt(LACES), norand: true, wide: true }] },
   { id: 'growth', title: 'Growth', icon: 'sparkle', params: [
     p('seed', 'Seed', 1204, 1, 99999, { ...I, norand: true }), p('density', 'Density', 1.15, 0, small ? 1.6 : 2.5), p('depth', 'Depth', .5, 0, 1), p('size', 'Part size', 1, .6, 1.6),
     p('gears', 'Gears', 1, 0, 2), p('pipes', 'Pipes', 1, 0, 2.5), p('greeble', 'Rivets', 1, 0, 3), p('skulls', 'Small skulls', 4, 0, 14, I), p('gizmos', 'Odd gizmos', 1, 0, 3), p('fractals', 'Fractal gizmos', 1, 0, 3), p('spirals', 'Spiral gizmos', 1, 0, 3), p('shrooms', 'Mushrooms', 0, 0, 3), p('plants', 'Spiky plants', 0, 0, 3), p('hangs', 'Ornaments & moons', 0, 0, 3, WD),
@@ -101,7 +104,7 @@ const sections = [
     { id: 'confirm', label: 'Confirm changes before applying', value: localStorage.getItem(CKEY) !== '0', norand: true, wide: true }] },
   { id: 'structure', title: 'Structure', icon: 'layers', params: [
     p('ribs', 'Ribs & girders', 3, 0, 5, { ...I, ...WD }), p('escher', 'Escher gravity', .6, 0, 1, WD), p('stairs', 'Staircases', 2, 0, 5, I), p('stairW', 'Stair width', 1, .6, 1.6), p('coils', 'Scrolls', 4, 0, 12, I), p('coilSize', 'Scroll size', 1, .5, 2), p('curl', 'Curl width', 1, .75, 1.8), p('chains', 'Chains & cables', 1, 0, 3, WD),
-    p('bands', 'Giant ribbons', 0, 0, 6, { ...I, ...WD, norand: true }), { id: 'bandT', label: 'Ribbon words', type: 'text', value: '', max: MOST, clean: t => cleaned(t), norand: true, wide: true }, { id: 'totem', label: 'Both sides match, like a totem', value: false, norand: true, wide: true }, p('balloons', 'Hot-air balloons', 0, 0, 8, { ...I, ...WD }),
+    p('bands', 'Giant ribbons', 0, 0, 6, { ...I, ...WD, norand: true }), { id: 'bandT', label: 'Ribbon words', type: 'text', value: '', max: MOST, clean: t => cleaned(t), norand: true, wide: true }, { id: 'totem', label: 'Both sides match, like a totem', value: false, norand: true, wide: true }, p('serpents', 'Giant serpents', 0, 0, 5, { ...I, ...WD, norand: true }), p('maws', 'Mouths and feelers', 0, 0, 1, { ...WD, norand: true }), p('pearls', 'Strings of pearls', 0, 0, 1, { ...WD, norand: true }), p('crowds', 'Terraces with crowds', 0, 0, 1, { norand: true, wide: true }), p('balloons', 'Hot-air balloons', 0, 0, 8, { ...I, ...WD }),
     p('rings', 'Rings', 2, 0, 5, I), p('ringR', 'Ring size', 1, .75, 1.3), p('spheres', 'Spheres', 1, 0, 2.5), p('eyes', 'Extra eyes', 8, 0, 60, I), p('people', 'Figures', 1, 0, 3), p('critters', 'Critters', 1, 0, 3), { id: 'plinth', label: 'Plinth', value: true, norand: true }, { id: 'base', label: 'Base and wheel shape', value: 'auto', options: opt({ auto: 'To suit the form', 0: 'Round', 3: 'Triangle', 4: 'Square', 6: 'Hexagon', 8: 'Octagon' }).sort((a, b) => (b.value === 'auto') - (a.value === 'auto')), wide: true, norand: true }] },
   { id: 'world', title: 'World & travel', icon: 'camera', params: [
     { id: 'place', label: 'World', value: 'stand', options: opt(PLACES), wide: true, norand: true }, { id: 'trip', label: 'Travel', value: 'glide', options: opt({ glide: 'Glide, or ride the coaster', fly: 'Fly', walk: 'Walk' }), wide: true, norand: true },
@@ -123,13 +126,14 @@ const sections = [
   { id: 'color', title: 'Color & print', icon: 'color', params: [
     { id: 'palette', label: 'Palette', value: 'lapis', options: opt(Object.fromEntries(Object.entries(PALETTES).map(([k, v]) => [k, v.name]))), wide: true },
     { id: 'iris', label: 'From Iris', type: 'gradient', value: null, clearTip: 'Back to the palette above', wide: true }, p('deal', 'Iris colors dealt out', 0, 0, 11, { step: 1, wide: true }), p('flow', 'Colors drift', 0, 0, 1, { norand: true, wide: true }),
-    p('poly', 'Many colors', .85, 0, 1, WD), p('tile', 'Ornament', 1, .5, 3), p('fracpat', 'Fractal patterns', .35, 0, 1, WD), p('relief', 'Carving', 1, 0, 3), p('flat', 'Flatness', .55, 0, 1), p('sheen', 'Metal sheen', .5, 0, 2, WD),
+    p('poly', 'Many colors', .85, 0, 1, WD), p('tile', 'Ornament', 1, .5, 3), p('fracpat', 'Fractal patterns', .35, 0, 1, WD), p('paisley', 'Flowing curls', 0, 0, 1, { norand: true, wide: true }), p('curlS', 'Size of the curls', 1, .35, 2.5, { norand: true, wide: true }), p('marble', 'Marbled paint', 0, 0, 1, { norand: true, wide: true }), p('relief', 'Carving', 1, 0, 3), p('flat', 'Flatness', .55, 0, 1), p('sheen', 'Metal sheen', .5, 0, 2, WD),
+    p('glass', 'Cut glass', 0, 0, 1, { norand: true, wide: true }), { id: 'glassOn', label: 'What is glass', value: 'form', options: opt({ form: 'The form', works: 'The machinery', all: 'Everything' }), norand: true, wide: true }, p('glassCut', 'Smaller facets', 1, .4, 3, { norand: true, wide: true }), p('glassThru', 'Ornament shows through', .35, 0, 1, { norand: true, wide: true }),
     { id: 'mono', label: 'Ink drawing', value: false, norand: true, wide: true }, p('bleed', 'Color bleeds back in', 0, 0, 1, { norand: true, wide: true }), p('ink', 'Ink outline', .9, 0, 1), p('inkW', 'Line width', 1.1, .5, 4, { unit: ' px' }), p('ao', 'Contact shade', 1, 0, 2.5, WD)] },
   { id: 'light', title: 'Light', icon: 'light', params: [
-    p('key', 'Key light', 1, 0, 2), p('sunA', 'Direction', -48, -180, 180, { ...I, unit: '°' }), p('sunE', 'Height', 46, 5, 88, { ...I, unit: '°' }), p('soft', 'Soft shadow', .8, 0, 4), p('glow', 'Glow from within', 0, 0, 1, { norand: true, wide: true }), p('night', 'Night', 0, 0, 1, { norand: true, wide: true }), p('water', 'Under water', 0, 0, 1, { norand: true, wide: true }), { id: 'weather', label: 'Weather', value: 'none', options: opt(WEATHER), norand: true, wide: true }, p('wamt', 'How much of it', .6, 0, 1, { norand: true, wide: true }), { id: 'sunCam', label: 'Light follows the view', value: true, norand: true, wide: true }] },
+    p('key', 'Key light', 1, 0, 2), p('sunA', 'Direction', -48, -180, 180, { ...I, unit: '°' }), p('sunE', 'Height', 46, 5, 88, { ...I, unit: '°' }), p('soft', 'Soft shadow', .8, 0, 4), p('glow', 'Glow from within', 0, 0, 1, { norand: true, wide: true }), p('night', 'Night', 0, 0, 1, { norand: true, wide: true }), p('swirl', 'Light ribbons', 0, 0, 1, { norand: true, wide: true }), { id: 'swirlC', label: 'Ribbon colors', value: 'neon', options: opt(LIGHTS5), norand: true, wide: true }, p('swirlW', 'Ribbon width', 1, .3, 2.5, { norand: true, wide: true }), p('water', 'Under water', 0, 0, 1, { norand: true, wide: true }), { id: 'weather', label: 'Weather', value: 'none', options: opt(WEATHER), norand: true, wide: true }, p('wamt', 'How much of it', .6, 0, 1, { norand: true, wide: true }), { id: 'sunCam', label: 'Light follows the view', value: true, norand: true, wide: true }] },
   { id: 'back', title: 'Backdrop', icon: 'post', params: [
-    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', vortex: 'Woven vortex', clouds: 'Clouds & waves', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true }, { id: 'skyMove', label: 'Backdrop moves', value: true, norand: true, wide: true },
-    p('halo', 'Wheel', .8, 0, 1), p('bgAmt', 'Strength', .8, 0, 1), { id: 'ownBg', label: 'Own color', value: false, norand: true }, { id: 'bgc', label: 'Color', value: '#0d1a3c', norand: true }, p('haze', 'Haze', .45, 0, 1)] },
+    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', vortex: 'Woven vortex', clouds: 'Clouds & waves', web: 'Web of stars', evening: 'Evening sky with planets', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true }, { id: 'skyMove', label: 'Backdrop moves', value: true, norand: true, wide: true },
+    p('halo', 'Wheel', .8, 0, 1), p('bgAmt', 'Strength', .8, 0, 1), { id: 'ownBg', label: 'Own color', value: false, norand: true }, { id: 'bgc', label: 'Color', value: '#0d1a3c', norand: true }, p('haze', 'Haze', .45, 0, 1), { id: 'grotto', label: 'Seen from inside a grotto', value: false, norand: true, wide: true }] },
   { id: 'finish', title: 'Finish', icon: 'render', params: [
     p('sat', 'Saturation', .92, 0, 2, { norand: true }), p('con', 'Contrast', 1.18, .5, 1.8, { norand: true }), p('tone', 'Brightness', 1, .5, 1.6, { norand: true }), p('vig', 'Vignette', .5, 0, 1, { norand: true }), p('grain', 'Paper grain', .12, 0, 1, { norand: true })] },
   { id: 'stereo', title: '3D & VR', icon: 'layers', params: [
@@ -142,11 +146,11 @@ const sections = [
     { id: 'lite', label: 'Light mode', value: memo(LKEY, 'auto'), options: [{ value: 'auto', label: 'Auto: when it runs slowly' }, { value: 'light', label: 'Light: faster, plainer' }, { value: 'full', label: 'Full: everything' }], norand: true, wide: true },
     p('vlen', 'Video length', 8, 2, 60, { step: .1, unit: ' s', norand: true, wide: true }), { id: 'vfps', label: 'Frame rate', value: small ? '24' : '30', options: [{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }], norand: true, wide: true }, { id: 'vturn', label: 'Video makes one full turn', value: true, norand: true, wide: true }] }
 ];
-const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters', 'words', 'shrooms', 'plants', 'hangs', 'bands', 'bandT', 'totem', 'balloons']);
+const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters', 'words', 'shrooms', 'plants', 'hangs', 'bands', 'bandT', 'totem', 'balloons', 'lace', 'laceK', 'serpents', 'maws', 'pearls', 'crowds']);
 /* ── what a setting needs ── Two ways out, so that none is ever without effect and silent about it.
    One that waits for a companion (a lens, ink drawing, motion) switches it on as soon as it is moved: edited().
    One that belongs to another place says so, and a click goes there: lacking() */
-const FOLLOWS = [...GROWS].filter(k => !['host', 'zup', 'mturn', 'seed', 'words', 'bandT', 'totem'].includes(k)), GROWN = new Set(['city', 'planet', 'tunnel', 'fair', 'hall', 'stairs', 'alice', 'deep']), SKY = new Set(['hall', 'alice', 'deep']), SEALED = new Set(['funnel', 'blocks', 'bones']), FACED = new Set(['stand', 'city', 'planet', 'tunnel', 'fair', 'hall', 'nave']), DOORED = new Set(['city', 'tunnel', 'hall', 'fair', 'mirrors']);
+const FOLLOWS = [...GROWS].filter(k => !['host', 'zup', 'mturn', 'seed', 'words', 'bandT', 'totem', 'lace', 'laceK'].includes(k)), GROWN = new Set(['city', 'planet', 'tunnel', 'fair', 'hall', 'stairs', 'alice', 'deep']), SKY = new Set(['hall', 'alice', 'deep']), SEALED = new Set(['funnel', 'blocks', 'bones', 'crystal']), FACED = new Set(['stand', 'city', 'planet', 'tunnel', 'fair', 'hall', 'nave']), DOORED = new Set(['city', 'tunnel', 'hall', 'fair', 'mirrors']);
 const OFPIC = new Set(['rlies', 'rdepth', 'rsoft', 'rsize', 'rdark', 'rprint', 'rhue', 'rlife']);
 const HOME_ONLY = new Set(['halo', 'ownBg', 'bgc', 'spin', 'fov', 'sunCam', 'vturn', 'bandT', 'totem']), HALLS = new Set(['hturn', 'hbend', 'snakes', 'hflip', 'dolls']);
 const visit = (place, id, more = {}) => () => { adopt({ place, morph: false, dive: false, nest: 0, ...more }); kit.toast((place === 'stand' ? 'Back on its stand' : PLACES[place]) + ': ' + kit.param(id).def.label + ' works here'); };
@@ -167,7 +171,7 @@ function lacking(id) {
   if (id === 'deal' && !S.iris) return { tag: 'Needs Iris ›', tip: 'for a palette made from an Iris gradient. Click to pick one', run: () => iris('irisPick') };
   return null;
 }
-const MOVING = new Set(['flow', 'skyMove', 'smear', 'slip', 'echo', 'gaze', 'movers', 'coilMove', 'speed', 'tspeed', 'breathe', 'living', 'dance', 'shades', 'giants', 'faces', 'dial', 'lensSpin', 'morph', 'dive', 'nest', 'weather', 'wamt', 'water']);
+const MOVING = new Set(['flow', 'skyMove', 'smear', 'slip', 'echo', 'gaze', 'movers', 'coilMove', 'speed', 'tspeed', 'breathe', 'living', 'dance', 'shades', 'giants', 'swirl', 'faces', 'dial', 'lensSpin', 'morph', 'dive', 'nest', 'weather', 'wamt', 'water']);
 function edited(id, v, was, usual) {
   const o = {}, want = (k, now) => { if (S[k] !== now) o[k] = now; }, stand = S.place === 'stand', off = v === 0 || v === false || v === 'none' || v === null;
   if (id === 'host' || id === 'words') { if (id === 'words') want('host', 'word'); if (!stand && S.place !== 'mirrors' && v !== 'mesh') want('place', 'stand'); if (!stand || id === 'words') { want('morph', false); want('dive', false); } }
@@ -181,6 +185,7 @@ function edited(id, v, was, usual) {
     /* a lens folds the picture, and then the two eyes no longer fit together */
     if (id === 's3d') { want('lens', 'none'); if (paired(v)) want('s3size', pairSize(v)); } if (['lens', 'lensN', 'lensTwist', 'lensFold', 'lensSpin'].includes(id)) want('s3d', 'off');
     if (['s3deep', 's3pop', 's3swap'].includes(id) && S.s3d === 'off') o.s3d = 'anaglyph'; if (id === 's3size' && !paired(S.s3d)) o.s3d = 'cross';
+    if (id === 'curlS') some('paisley', 1); if (id === 'grotto' && v) { want('place', 'stand'); want('dive', false); want('nest', 0); } if (id === 'laceK') some('lace', .7); if (id === 'lace' || id === 'laceK') want('place', 'stand'); if (id === 'swirlC' || id === 'swirlW') some('swirl', .6); if (id === 'glassOn' || id === 'glassCut' || id === 'glassThru') some('glass', 1); if (id.startsWith('glass')) want('mono', false);
     if (id === 'bleed') want('mono', true); if (id === 'bgc') want('ownBg', true); if (id === 'halo' && S.bg === 'print' || (id === 'halo' || id === 'bgAmt' || id === 'skyMove') && S.bg === 'plain') o.bg = 'cosmos';
     if (id === 'wamt') { if (S.weather === 'none') o.weather = 'snow'; } if (id === 'weather' || id === 'wamt') { want('water', 0); if (stand) { want('dive', false); want('nest', 0); } }
     if (MOVING.has(id)) want('motion', true);
@@ -192,6 +197,24 @@ function edited(id, v, was, usual) {
 const defs = ids => Object.fromEntries(sections.filter(s => ids.includes(s.id)).flatMap(s => s.params).filter(q => q.id && !q.run && !['confirm', 'host', 'words', 'seed', 'zup', 'mturn'].includes(q.id)).map(q => [q.id, q.value]));
 const GROW0 = defs(['hostSec', 'growth', 'structure']), LOOK0 = defs(['color', 'light', 'back', 'finish', 'mind', 'world', 'mypic']); for (const k of ['trip', 'tspeed', 'tfov', 'beat', 'gaze', 'dial', 'skyMove']) delete LOOK0[k]; delete GROW0.words;
 const LOOKS = [
+  ['Whirlpool city', { place: 'whirl', seed: 3, palette: 'lapis', bg: 'evening', motion: true, tfov: 78 }, { at: 13 }],
+  ['Streets without end', { place: 'whirl', seed: 5, palette: 'garden', bg: 'evening', motion: true, tfov: 78 }, { at: 44 }],
+  ['Crystal vortex', { place: 'crystal', seed: 3, palette: 'lapis', motion: true, tfov: 80 }, { at: 5 }],
+  ['Stairway of glass', { place: 'crystal', seed: 3, palette: 'coral', glass: .8, glassOn: 'all', motion: true, tfov: 80 }, { at: 20 }],
+  ['Out of the grotto', { host: 'head', seed: 1204, palette: 'coral', grotto: true, bg: 'evening', halo: 0, density: .7, rings: 0 }, { t: 4 }],
+  ['Flowing curls', { host: 'head', seed: 1204, palette: 'lapis', paisley: 1, density: .45, rings: 0, stairs: 1, ribs: 1 }],
+  ['Lace lantern', { host: 'orb', seed: 908, palette: 'bronze', lace: .8, glow: 1, night: .5, density: .4, rings: 1, stairs: 1, ribs: 0, skulls: 0 }],
+  ['Basket of light', { host: 'eye', seed: 77, palette: 'verdigris', lace: .8, laceK: 'woven', glow: .9, night: .4, density: .4, rings: 0, stairs: 1, ribs: 0, skulls: 0 }],
+  ['Serpent king', { host: 'torso', seed: 31, palette: 'carnival', serpents: 4, rings: 0, stairs: 1, ribs: 0, density: .6, motion: true }, { t: 4 }],
+  ['Teeth and feelers', { host: 'orb', seed: 12, palette: 'coral', maws: 1, density: .35, stairs: 1, rings: 0, ribs: 0, skulls: 0, motion: true }, { t: 6 }],
+  ['Web of stars', { host: 'mask', seed: 45, palette: 'lapis', bg: 'web', halo: 0, bgAmt: 1, density: .6, rings: 1, pearls: .6 }],
+  ['Strings of pearls', { host: 'orb', seed: 908, palette: 'garden', pearls: 1, bare: .25, density: .22, rings: 1, stairs: 1, ribs: 0, skulls: 1, bg: 'evening' }],
+  ['A thousand visitors', { host: 'tower', seed: 31, palette: 'coral', crowds: 1, people: 2, rings: 0, ribs: 0, density: .5, bg: 'evening', motion: true }, { t: 5 }],
+  ['Marbled paper', { host: 'skull', seed: 512, palette: 'garden', marble: 1, density: .4, rings: 1, stairs: 1, ribs: 0 }],
+  ['Crystal knot', { host: 'knot', seed: 35, palette: 'lapis', density: .2, rings: 0, coils: 3, stairs: 1, ribs: 0, skulls: 0, glass: 1, swirl: .6, night: .3, motion: true }, { t: 5 }],
+  ['Ice cube', { host: 'tesseract', seed: 33, palette: 'winter', density: .2, rings: 0, coils: 0, stairs: 1, ribs: 0, skulls: 0, glass: 1, glassOn: 'all', ink: .35, swirl: .5, swirlC: 'ice', night: .6, bg: 'vortex', motion: true }, { t: 9 }],
+  ['Golden orbit', { host: 'orb', seed: 908, palette: 'bronze', density: .6, rings: 1, stairs: 2, swirl: .9, swirlC: 'gold', night: .6, motion: true }, { t: 12 }],
+  ['Ribbons over the city', { place: 'city', seed: 3, palette: 'lapis', swirl: .9, night: .6, motion: true, tfov: 78 }, { at: 44, t: 5 }],
   ['Over your picture', { place: 'picture', seed: 3, motion: true, tfov: 78 }, { at: 12 }],
   ['Between the pictures', { place: 'picture', rlies: 'round', seed: 3, motion: true, tfov: 88, glow: .35 }, { at: 9 }],
   ['Falling into the light', { place: 'funnel', seed: 3, palette: 'lapis', motion: true, tfov: 82 }, { at: 2 }],
@@ -321,14 +344,14 @@ const FLOW = 12; let shade = 0, flowed = 0; const palOf = q => q.flow > 0 ? drif
 const adopt = v => explicit(k => { k.setAll(v); })(kit);
 const surprise = () => {
   const hosts = Object.keys(HOSTS); if (imported) hosts.push('mesh');
-  return { ...lookNow(), ...GROW0, seed: newSeed(), host: any(hosts), palette: any(Object.keys(PALETTES)), iris: null, deal: 0, density: .7 + Math.random() * .8, depth: Math.random(), size: .8 + Math.random() * .4, gears: .5 + Math.random(), pipes: .4 + Math.random() * 1.4, skulls: Math.floor(Math.random() * 8), ribs: 1 + Math.floor(Math.random() * 5), stairs: 1 + Math.floor(Math.random() * 4), rings: Math.floor(Math.random() * 5), coils: Math.floor(Math.random() * 8), coilSize: .8 + Math.random() * .7, fractals: Math.random() * 2.2, spirals: Math.random() * 2.2, escher: Math.random() < .15 ? 0 : .3 + Math.random() * .7, patch: 1 + Math.random() * 1.2, fracpat: Math.random(), bg: any(['cosmos', 'cosmos', 'cosmos', 'fractal', 'vortex', 'clouds']), glow: Math.random() < .3 ? .3 + Math.random() * .6 : 0, shrooms: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, plants: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, hangs: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, bands: Math.random() < .2 ? 1 + Math.floor(Math.random() * 3) : 0, balloons: Math.random() < .25 ? 2 + Math.floor(Math.random() * 5) : 0, totem: Math.random() < .12, eyes: Math.floor(Math.random() * 26), melt: Math.random() < .25 ? Math.random() * .6 : 0, breathe: Math.random() < .3 ? Math.random() * .8 : 0, smear: Math.random() < .12 ? .3 + Math.random() * .5 : 0, echo: Math.random() < .15 ? .4 + Math.random() * .5 : 0, faces: 0, living: Math.random() < .5 ? .2 + Math.random() * .6 : 0 };
+  return { ...lookNow(), ...GROW0, seed: newSeed(), host: any(hosts), palette: any(Object.keys(PALETTES)), iris: null, deal: 0, density: .7 + Math.random() * .8, depth: Math.random(), size: .8 + Math.random() * .4, gears: .5 + Math.random(), pipes: .4 + Math.random() * 1.4, skulls: Math.floor(Math.random() * 8), ribs: 1 + Math.floor(Math.random() * 5), stairs: 1 + Math.floor(Math.random() * 4), rings: Math.floor(Math.random() * 5), coils: Math.floor(Math.random() * 8), coilSize: .8 + Math.random() * .7, fractals: Math.random() * 2.2, spirals: Math.random() * 2.2, escher: Math.random() < .15 ? 0 : .3 + Math.random() * .7, patch: 1 + Math.random() * 1.2, fracpat: Math.random(), bg: any(['cosmos', 'cosmos', 'cosmos', 'fractal', 'vortex', 'clouds', 'web', 'evening', 'evening']), paisley: Math.random() < .25 ? .5 + Math.random() * .5 : 0, marble: Math.random() < .12 ? .4 + Math.random() * .6 : 0, lace: Math.random() < .12 ? .5 + Math.random() * .5 : 0, laceK: any(Object.keys(LACES)), serpents: Math.random() < .2 ? 1 + Math.floor(Math.random() * 3) : 0, maws: Math.random() < .15 ? .3 + Math.random() * .6 : 0, pearls: Math.random() < .15 ? .4 + Math.random() * .6 : 0, crowds: Math.random() < .12 ? .4 + Math.random() * .5 : 0, glow: Math.random() < .3 ? .3 + Math.random() * .6 : 0, shrooms: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, plants: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, hangs: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, bands: Math.random() < .2 ? 1 + Math.floor(Math.random() * 3) : 0, balloons: Math.random() < .25 ? 2 + Math.floor(Math.random() * 5) : 0, totem: Math.random() < .12, eyes: Math.floor(Math.random() * 26), melt: Math.random() < .25 ? Math.random() * .6 : 0, breathe: Math.random() < .3 ? Math.random() * .8 : 0, smear: Math.random() < .12 ? .3 + Math.random() * .5 : 0, echo: Math.random() < .15 ? .4 + Math.random() * .5 : 0, faces: 0, living: Math.random() < .5 ? .2 + Math.random() * .6 : 0 };
 };
 /* how far a variation may wander: wide enough to differ, never so far that the form is lost */
 const RANGE = { density: [.5, 1.6], depth: [0, 1], size: [.75, 1.35], gears: [.2, 1.9], pipes: [.2, 2], greeble: [.3, 2], skulls: [0, 10, 1], ribs: [0, 5, 1], stairs: [0, 5, 1], coils: [0, 9, 1], coilSize: [.7, 1.7], curl: [.8, 1.6], escher: [0, 1], chains: [0, 2.2], rings: [0, 5, 1], ringR: [.85, 1.25], spheres: [.3, 2], people: [.3, 2], gizmos: [.2, 2], fractals: [.2, 2.4], spirals: [.2, 2.4], critters: [.2, 2], shrooms: [0, 2], plants: [0, 2], hangs: [0, 2], patch: [.6, 3], hostTile: [2, 6], eyes: [0, 30, 1], curl2: [.3, 1], bare: [.6, 1.4], poly: [.5, 1], tile: [.7, 1.8], fracpat: [0, 1], relief: [.4, 2], flat: [.2, .8], sheen: [.1, 1.2], inkW: [.8, 1.8], sunE: [25, 70], halo: [.2, 1] };
 function breed(p, s) {
   const v = { ...p }, same = p.place !== 'stand' && p.follow; for (const [k, [lo, hi, st]] of Object.entries(RANGE)) if (Math.random() < .3 + s * .4) v[k] = nudge(v[k], lo, hi, st || .01, s);
   for (const k of ['melt', 'breathe', 'living', 'glow']) if (p[k] > 0 || Math.random() < s * .35) v[k] = nudge(p[k], 0, k === 'melt' ? .7 : 1, .01, s);
-  if (Math.random() < .25 + s * .5) v.seed = newSeed(); if (Math.random() < s * .8) if (p.iris) v.deal = Math.floor(Math.random() * 12); else v.palette = any(Object.keys(PALETTES).filter(k => k !== p.palette)); if (Math.random() < s * .2) v.bg = any(['cosmos', 'sun', 'print', 'fractal', 'vortex', 'clouds']); if (same) for (const k of FOLLOWS) v[k] = p[k]; return v;
+  if (Math.random() < .25 + s * .5) v.seed = newSeed(); if (Math.random() < s * .8) if (p.iris) v.deal = Math.floor(Math.random() * 12); else v.palette = any(Object.keys(PALETTES).filter(k => k !== p.palette)); if (Math.random() < s * .2) v.bg = any(['cosmos', 'sun', 'print', 'fractal', 'vortex', 'clouds', 'web', 'evening']); if (same) for (const k of FOLLOWS) v[k] = p[k]; return v;
 }
 
 /* ── Simple and My setup: the bar on the picture ── */
@@ -355,12 +378,13 @@ const goTo = place => put({ place, ...(place !== 'stand' ? { motion: true, morph
 const flip = (id, v) => () => put({ [id]: S[id] > 0 ? 0 : v, motion: true }), lens = v => () => put({ lens: S.lens === v ? 'none' : v, s3d: 'off', motion: true });
 /* key: [name, press, is it on, picture settings for tools/thumbs.mjs] */
 const TRIPS = {
+  swirl: ['Light ribbons', () => put({ swirl: S.swirl > 0 ? 0 : .7, motion: true }), () => S.swirl > 0], glass: ['Cut glass', () => put({ glass: S.glass > 0 ? 0 : 1, mono: false }), () => S.glass > 0],
   glow: ['Glow from within', () => put({ glow: S.glow > 0 ? 0 : .7 }), () => S.glow > 0], melt: ['Melt', flip('melt', .55), () => S.melt > 0], breathe: ['Breathe', flip('breathe', .7), () => S.breathe > 0], smear: ['Smeared time', () => put({ smear: S.smear > 0 ? 0 : .7, dive: false, motion: true }), () => S.smear > 0], echo: ['Echo trails', flip('echo', .7), () => S.echo > 0], faces: ['Faces that follow you', () => { put({ faces: S.faces > 0 ? 0 : .8, motion: true }); if (S.faces > 0 && ['mirrors', 'deep'].includes(S.place)) kit.toast('There are none in this world. Look for them in the city, the apartments or on the stand'); }, () => S.faces > 0], living: ['Living patterns', flip('living', .6), () => S.living > 0], slip: ['Gravity slips', flip('slip', .5), () => S.slip > 0], kaleido: ['Kaleidoscope', lens('kaleido'), () => S.lens === 'kaleido'], droste: ['Endless spiral', lens('droste'), () => S.lens === 'droste'],
   frame: ['Picture in a picture', () => { if (S.lens !== 'frame') time = 0; lens('frame')(); }, () => S.lens === 'frame'], fold: ['Fractal mirror', lens('fold'), () => S.lens === 'fold'], nest: ['Grows itself', () => put({ nest: S.nest ? 0 : 2, morph: false, dive: false, place: 'stand', motion: true }), () => S.nest > 0],
   morph: ['Shape-shift', () => put({ morph: !S.morph, nest: 0, dive: false, place: 'stand', motion: true }), () => S.morph], dive: ['Endless zoom', () => put({ dive: !S.dive, nest: 0, morph: false, place: 'stand', motion: true }), () => S.dive], dance: ['Everybody dances', () => put({ dance: !S.dance, motion: true }), () => S.dance], shades: ['Shadows come alive', flip('shades', .8), () => S.shades > 0],
   giants: ['Growing giants', () => { put({ giants: S.giants > 0 ? 0 : .6, motion: true }); if (S.giants > 0 && !TALL.has(S.place)) kit.toast('There is no room for them in here. Look for them in the city, on the tiny planet, at the carnival or on the stand'); }, () => S.giants > 0]
 }, SOUND = { song: ['Play a song', () => songIn.click(), () => ear.kind === 'file'], mic: ['Listen to the room', () => listen(() => ear.mic()), () => ear.kind === 'mic'], hush: ['Music off', () => ear.stop(), () => false] };
-const none = () => { ear.stop(); put({ dial: 0, echo: 0, faces: 0, smear: 0, melt: 0, breathe: 0, living: 0, slip: 0, lens: 'none', morph: false, dive: false, nest: 0, dance: false, shades: 0, giants: 0, glow: 0 }); };
+const none = () => { ear.stop(); put({ dial: 0, echo: 0, faces: 0, smear: 0, melt: 0, breathe: 0, living: 0, slip: 0, lens: 'none', morph: false, dive: false, nest: 0, dance: false, shades: 0, giants: 0, glow: 0, swirl: 0, glass: 0 }); };
 /* Iris is the gradient workshop beside this app; its library is shared by all of them (shared/gradients.js on the site) */
 const iris = async k => {
   const G = window.SnickerGradients; if (!G) { kit.toast('Iris cannot be reached right now'); return; }
@@ -370,14 +394,17 @@ const iris = async k => {
     adopt({ iris: { name, stops: G.stops(r, 24).map(s => [+(+s.t).toFixed(4), String(s.c).toLowerCase()]) }, deal: 0 }); kit.toast(name + (r.collection ? ', from ' + r.collection : ''));
   } catch (e) { kit.toast('Iris did not answer: ' + e.message); }
 };
+/* what the object can wear besides: one tap on, one tap off */
+const SKIES3 = { heaven: 'fractal', webbed: 'web', evening: 'evening' }, DRESS = { lace: ['Openwork', .7], serpents: ['Serpents', 3], maws: ['Mouths and feelers', .7], pearls: ['Pearls', .7], crowds: ['Great crowds', .8], grotto: ['Seen from a grotto', true] };
+const dress = k => { const on = S[k] ? (k === 'grotto' ? false : 0) : DRESS[k][1]; put({ [k]: on, ...(on ? { ...(S.place === 'mirrors' && k !== 'lace' && k !== 'grotto' ? {} : { place: 'stand' }), ...(k === 'grotto' ? { dive: false, nest: 0 } : {}) } : {}) }); };
 const tabs = [
   { key: 'world', name: 'World', current: () => S.place, pick: k => k.startsWith('w-') ? put({ weather: S.weather === k.slice(2) ? 'none' : k.slice(2), motion: true, ...(S.place === 'stand' ? { dive: false, nest: 0 } : {}) }) : k === 'inside' ? put({ inside: !S.inside }) : k === 'night' || k === 'water' ? put({ [k]: S[k] > 0 ? 0 : 1, ...(k === 'water' ? { motion: true } : {}) }) : k === 'newcity' ? put({ seed: newSeed() }) : k === 'tour' ? tourOn() : ['glide', 'fly', 'walk'].includes(k) ? (put({ trip: k, motion: true }), howTo()) : k === 'rpick' ? pickPicture() : k.startsWith('r-') ? put({ rlies: k.slice(2) }) : k === 'rmore' ? put({ rdepth: S.rdepth >= 2 ? .5 : S.rdepth >= 1 ? 2 : 1 }) : (goTo(k), k === 'picture' && !mine.own && pickPicture()),
     groups: () => [['', Object.entries(PLACES).map(([key, name]) => ({ key, name, file: 'world-' + key }))], ['Your picture', [{ key: 'rpick', name: 'Choose a picture', label: () => mine.own ? 'Choose another picture' : 'Choose a picture', chip: true, on: () => false }, ...Object.entries(LAYS).map(([k, name]) => ({ key: 'r-' + k, name, chip: true, on: () => S.rlies === k })), { key: 'rmore', name: 'Depth', label: () => 'Depth: ' + (S.rdepth >= 2 ? 'deep' : S.rdepth >= 1 ? 'normal' : 'gentle'), chip: true, on: () => false }].map(x => ({ ...x, show: () => S.place === 'picture' }))], ['Travel', [['glide', 'Glide', () => S.place === 'fair' ? 'Ride the coaster' : 'Glide'], ['fly', 'Fly'], ['walk', 'Walk']].map(([key, name, label]) => ({ key, name, label, chip: true, on: () => S.trip === key, show: away, gone: () => key === 'walk' && S.place === 'deep' }))], ['Somewhere new', [{ key: 'inside', name: 'Turn it inside out', chip: true, on: () => S.inside, show: () => S.place === 'planet' }, { key: 'newcity', name: 'Another one', chip: true, show: () => GRID.includes(S.place) }]], ['Time of day and water', [{ key: 'night', name: 'Night', chip: true, on: () => S.night > 0 }, { key: 'water', name: 'Under water', chip: true, on: () => S.water > 0 }]], ['Weather', Object.entries(WEATHER).filter(([k]) => k !== 'none').map(([k, name]) => ({ key: 'w-' + k, name, chip: true, on: () => S.weather === k, show: () => OPEN.has(S.place) && !(S.water > 0) }))], ['Sit back', [{ key: 'tour', name: 'Auto tour of all the worlds', chip: true }]]] },
   { key: 'trips', name: 'Trips', pick: k => k === 'none' ? none() : (TRIPS[k] || SOUND[k])[1](),
     groups: () => [['Trip dial', [{ slide: { get: () => S.dial, set: v => { if (v > 0 && !S.motion) kit.set('motion', true); kit.set('dial', v); }, done: () => kit.commit(), ends: ['Calm', 'Gone'] } }]], ['Mix as many as you like', Object.entries(TRIPS).map(([key, [name, , on]]) => ({ key, name, on, file: 'trip-' + key }))], ['Move to music', Object.entries(SOUND).map(([key, [name, , on]]) => ({ key, name, on, chip: true }))], ['', [{ key: 'none', name: 'All trips off', chip: true }]]] },
-  { key: 'shape', name: 'Shape', current: () => S.host, pick: k => k === 'mesh' && !(imported && S.host !== 'mesh') ? fileIn.click() : adopt({ host: k, ...(S.place === 'mirrors' ? {} : { place: 'stand' }) }),
-    groups: () => [['Grow it over your own words', [{ write: { get: () => S.host === 'word' ? S.words : '', set: v => { if (cleaned(v)) { adopt({ host: 'word', words: cleaned(v), morph: false, dive: false, ...(S.place === 'mirrors' ? {} : { place: 'stand' }) }); if (S.place === 'stand') view(.14, .07); } }, max: MOST, hint: 'A name or a short word', go: 'Grow' } }]], ['', Object.entries(HOSTS).map(([key, h]) => ({ key, name: h.label, file: 'shape-' + key }))], ['', [{ key: 'mesh', name: 'Your 3D model', chip: true, on: () => S.host === 'mesh' }]]] },
-  { key: 'colors', name: 'Colors', current: () => S.iris ? '' : S.palette, pick: k => /^iris/.test(k) ? iris(k) : k === 'flow' ? put({ flow: S.flow > 0 ? 0 : .5, motion: true }) : k === 'deal' ? adopt({ deal: (S.deal + 1) % 12 }) : k === 'mono' ? put({ mono: !S.mono }) : k === 'fracpat' ? put({ fracpat: S.fracpat > .9 ? .35 : 1 }) : k === 'heaven' ? put({ bg: S.bg === 'fractal' ? 'cosmos' : 'fractal' }) : k === 'bleed' ? put({ mono: true, bleed: S.mono && S.bleed > 0 ? 0 : .5 }) : adopt({ palette: k, iris: null, deal: 0 }), groups: () => [['In motion', [{ key: 'flow', name: 'Colors drift slowly', chip: true, on: () => S.flow > 0 }]], ['Any gradient from Iris', [{ key: 'irisPick', name: 'Pick from Iris', label: () => S.iris ? 'Iris: ' + S.iris.name : 'Pick from Iris', chip: true, on: () => !!S.iris }, { key: 'irisAny', name: 'Random from Iris', chip: true, on: () => false }, { key: 'deal', name: 'Deal the colors again', chip: true, on: () => false, gone: () => !S.iris }, { key: 'irisSave', name: 'Save this palette to Iris', chip: true, on: () => false, gone: () => !!S.iris }]], ['', Object.entries(PALETTES).map(([key, q]) => ({ key, name: q.name, live: true }))], ['Fractals', [{ key: 'fracpat', name: 'Fractals on everything', chip: true, on: () => S.fracpat > .9 }, { key: 'heaven', name: 'Fractal sky', chip: true, on: () => S.bg === 'fractal' }]], ['Pen and ink', [{ key: 'mono', name: 'Ink drawing', chip: true, on: () => S.mono }, { key: 'bleed', name: 'Color bleeds in', chip: true, on: () => S.mono && S.bleed > 0 }]]],
+  { key: 'shape', name: 'Shape', current: () => S.host, pick: k => k.startsWith('d-') ? dress(k.slice(2)) : k === 'mesh' && !(imported && S.host !== 'mesh') ? fileIn.click() : adopt({ host: k, ...(S.place === 'mirrors' ? {} : { place: 'stand' }) }),
+    groups: () => [['Grow it over your own words', [{ write: { get: () => S.host === 'word' ? S.words : '', set: v => { if (cleaned(v)) { adopt({ host: 'word', words: cleaned(v), morph: false, dive: false, ...(S.place === 'mirrors' ? {} : { place: 'stand' }) }); if (S.place === 'stand') view(.14, .07); } }, max: MOST, hint: 'A name or a short word', go: 'Grow' } }]], ['', Object.entries(HOSTS).map(([key, h]) => ({ key, name: h.label, file: 'shape-' + key }))], ['', [{ key: 'mesh', name: 'Your 3D model', chip: true, on: () => S.host === 'mesh' }]], ['Dress it up', Object.entries(DRESS).map(([k, [name]]) => ({ key: 'd-' + k, name, chip: true, on: () => !!S[k] }))]] },
+  { key: 'colors', name: 'Colors', current: () => S.iris ? '' : S.palette, pick: k => /^iris/.test(k) ? iris(k) : k === 'flow' ? put({ flow: S.flow > 0 ? 0 : .5, motion: true }) : k === 'deal' ? adopt({ deal: (S.deal + 1) % 12 }) : k === 'mono' ? put({ mono: !S.mono }) : k === 'fracpat' ? put({ fracpat: S.fracpat > .9 ? .35 : 1 }) : k === 'curls' ? put({ paisley: S.paisley > 0 ? 0 : 1 }) : k === 'marbled' ? put({ marble: S.marble > 0 ? 0 : 1 }) : SKIES3[k] ? put({ bg: S.bg === SKIES3[k] ? 'cosmos' : SKIES3[k] }) : k === 'bleed' ? put({ mono: true, bleed: S.mono && S.bleed > 0 ? 0 : .5 }) : adopt({ palette: k, iris: null, deal: 0 }), groups: () => [['In motion', [{ key: 'flow', name: 'Colors drift slowly', chip: true, on: () => S.flow > 0 }]], ['Any gradient from Iris', [{ key: 'irisPick', name: 'Pick from Iris', label: () => S.iris ? 'Iris: ' + S.iris.name : 'Pick from Iris', chip: true, on: () => !!S.iris }, { key: 'irisAny', name: 'Random from Iris', chip: true, on: () => false }, { key: 'deal', name: 'Deal the colors again', chip: true, on: () => false, gone: () => !S.iris }, { key: 'irisSave', name: 'Save this palette to Iris', chip: true, on: () => false, gone: () => !!S.iris }]], ['', Object.entries(PALETTES).map(([key, q]) => ({ key, name: q.name, live: true }))], ['Ornament', [{ key: 'fracpat', name: 'Fractals on everything', chip: true, on: () => S.fracpat > .9 }, { key: 'curls', name: 'Flowing curls', chip: true, on: () => S.paisley > 0 }, { key: 'marbled', name: 'Marbled paint', chip: true, on: () => S.marble > 0 }]], ['Sky', [['heaven', 'Fractal sky'], ['webbed', 'Web of stars'], ['evening', 'Evening sky with planets']].map(([key, name]) => ({ key, name, chip: true, on: () => S.bg === SKIES3[key], show: () => !lacking('bg') }))], ['Pen and ink', [{ key: 'mono', name: 'Ink drawing', chip: true, on: () => S.mono }, { key: 'bleed', name: 'Color bleeds in', chip: true, on: () => S.mono && S.bleed > 0 }]]],
     shown: list => { const me = ++turn; for (const b of list.querySelectorAll('[data-key]')) if (b.querySelector('canvas')) sketch({ ...lookNow(), palette: b.dataset.key, iris: null }, 240, 150, 10, () => me === turn && pic.panel.isOpen && pic.panel.tab === 'colors').then(q => { if (q) b.querySelector('canvas').getContext('2d').drawImage(q, 0, 0); }).catch(console.error); } },
   { key: 'solid', name: '3D', pick: k => k === 'vr' ? goVR() : k === 'full' ? onlyPicture() : k === 'swap' ? put({ s3swap: !S.s3swap }) : to3d(k === S.s3d ? 'off' : k),
     groups: () => { const c = (key, name, o) => ({ key, name, chip: true, on: () => S.s3d === key, ...o }), on = () => S.s3d !== 'off', full = { get: () => +(S.s3deep / 2.5).toFixed(2), set: v => kit.set('s3deep', +(v * 2.5).toFixed(2)), done: () => kit.commit(), ends: ['Shallow', 'Deep'] };
@@ -400,7 +427,7 @@ const samePlace = () => path.place === S.place && (S.place === 'stand' || S.plac
 const toPath = () => { const v = {}; if (path.place !== S.place) v.place = path.place; if (!samePlace()) v.seed = path.seed; if (path.place !== 'stand' && S.trip !== 'fly') v.trip = 'fly'; if (Object.keys(v).length) put({ ...v, ...(v.place && v.place !== 'stand' ? { morph: false, dive: false, nest: 0 } : {}) }); if (away()) { trip.enter(kindOf(S.place)); landed = S.place + S.seed + S.trip; } };
 const stopPath = () => { if (play) { play = null; dirty = true; } };
 /* until the city stands, what is in the way is not known */
-const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = path.place === 'deep' ? deepCourse(path.list.map(p => p.v), { seed: path.seed, times: path.times }) : course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' || path.place === 'alice' ? .7 : path.place === 'stairs' ? 1.4 : ['rooms', 'library', 'disco', 'bones'].includes(path.place) ? 1 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => (city.own[path.place] && city.own[path.place].low || city.ground(path.place, path.seed, p)) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
+const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = path.place === 'deep' ? deepCourse(path.list.map(p => p.v), { seed: path.seed, times: path.times }) : course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' || path.place === 'alice' ? .7 : path.place === 'stairs' ? 1.4 : ['rooms', 'library', 'disco', 'bones', 'whirl', 'crystal'].includes(path.place) ? 1 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => (city.own[path.place] && city.own[path.place].low || city.ground(path.place, path.seed, p)) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
 const snap = p => sketch({}, 240, 150, 8).then(c => { if (c) { p.pic = c.toDataURL('image/jpeg', .8); keep(); } }).catch(console.error);
 const secs = () => { const n = path.list.length; if (n < 2) return []; const q = wayNow().stops; return q.slice(1).map((v, i) => (v - q[i]) * S.vlen); };
 /* before every change */
@@ -508,8 +535,8 @@ viewer.addEventListener('dragover', e => e.preventDefault());
 viewer.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /^audio\//.test(f.type)) listen(() => ear.file(f)); else openMesh(f); });
 
 /* ── picture ── */
-let onCard = '', R, T = null, ownSea = null, ownMask = null, parts = buildParts();
-function start() { ownSea = null; ownMask = null; city.b = null; city.job = null; city.run = null; dives = []; forms.clear(); R = createRenderer(gl, small); R.setParts(parts); carded = null; fit(); T = null; n = 0; onCard = ''; needGrow = true; R.tiles.then(() => { dirty = true; }); }
+let onCard = '', R, T = null, ownSea = null, ownMask = null, cave = null, parts = buildParts();
+function start() { ownSea = null; ownMask = null; cave = null; city.b = null; city.job = null; city.run = null; dives = []; forms.clear(); R = createRenderer(gl, small); R.setParts(parts); carded = null; fit(); T = null; n = 0; onCard = ''; needGrow = true; R.tiles.then(() => { dirty = true; }); R.onReady(() => { dirty = true; }); }
 start();
 /* the card can be taken away at any time. Mostly the browser gives it back by itself; if not, the page is opened again just as it was */
 let waiting = 0;
@@ -521,10 +548,10 @@ cv.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); gone 
 const style = () => ({ ...S, sides: S.base === 'auto' ? (host && host.sides) || 0 : +S.base, pal: palOf(S), voidc: S.ownBg ? S.bgc : null, wx: weatherOf(S, S.place) });
 const stats = {};
 /* ── what is to be seen at a moment: a grown object, a trip through a place, or a zoom that never ends ── */
-const HINTS = { rooms: 'climb any stairs and the room rolls over', library: 'step off the gallery and you sink slowly', works: 'mind the pendulums', paper: 'houses fold up as you come near', nave: 'the windows never stop blooming', disco: 'the ceiling is a dance floor too', funnel: 'the light at the bottom never comes nearer', blocks: 'mind the blocks', bones: 'look through the holes', forest: 'somebody lives in every stem', canyon: 'the road goes up forever', clouds: 'you can walk on the water', picture: 'every edge is a mirror' };
+const HINTS = { rooms: 'climb any stairs and the room rolls over', library: 'step off the gallery and you sink slowly', works: 'mind the pendulums', paper: 'houses fold up as you come near', nave: 'the windows never stop blooming', disco: 'the ceiling is a dance floor too', funnel: 'the light at the bottom never comes nearer', blocks: 'mind the blocks', bones: 'look through the holes', forest: 'somebody lives in every stem', canyon: 'the road goes up forever', clouds: 'you can walk on the water', picture: 'every edge is a mirror', whirl: 'the street winds in forever, and so do you', crystal: 'every row of folds is turned a little further' };
 function howTo() { if (drift) return; if (away()) kit.toast(S.trip === 'glide' ? 'Drag to look around' + (S.doors && S.place !== 'fair' && ['city', 'tunnel', 'hall'].includes(S.place) ? ' · ' + (coarse ? 'tap' : 'click') + ' an open door to go through it' : '') : coarse ? 'Drag to look · pinch to go · two fingers to slide · double-tap to keep going' : S.trip === 'fly' || S.place === 'deep' ? 'W A S D to fly · Space / C up and down · drag to look · Shift is faster' : 'W A S D to walk · drag to look' + (S.place === 'stairs' ? ' · however far you climb, you come back' : S.place === 'alice' ? ' · every door makes you bigger or smaller' : HINTS[S.place] ? ' · ' + HINTS[S.place] : ' · walk through any open door')); }
 const listen = async fn => { try { await fn(); put({ motion: true, ...(S.living > 0 ? {} : { living: .35 }) }); kit.toast('Moving to: ' + ear.name); } catch (e) { kit.toast(e.name === 'NotAllowedError' ? 'The microphone was not allowed' : e.message); } };
-const BUILD = () => S.place === 'hall' ? 'Building the apartments' : S.place === 'fair' ? 'Building the carnival' : S.place === 'planet' ? 'Building the planet' : S.place === 'stairs' ? 'Building the staircase' : S.place === 'alice' ? 'Building the hallway' : S.place === 'rooms' ? 'Building the rooms' : S.place === 'library' ? 'Filling the shelves' : S.place === 'works' ? 'Winding the clockwork' : S.place === 'paper' ? 'Cutting the paper' : S.place === 'nave' ? 'Building the cathedral' : S.place === 'disco' ? 'Hanging the mirror ball' : S.place === 'funnel' ? 'Weaving the vortex' : S.place === 'blocks' ? 'Stacking the blocks' : S.place === 'bones' ? 'Growing the coral' : S.place === 'forest' ? 'Watering the mushrooms' : S.place === 'canyon' ? 'Paving the road' : S.place === 'clouds' ? 'Raising the waves' : S.place === 'picture' ? 'Raising the picture' : S.place === 'deep' ? 'Building the fractal world' : 'Building the city';
+const BUILD = () => S.place === 'hall' ? 'Building the apartments' : S.place === 'fair' ? 'Building the carnival' : S.place === 'planet' ? 'Building the planet' : S.place === 'stairs' ? 'Building the staircase' : S.place === 'alice' ? 'Building the hallway' : S.place === 'rooms' ? 'Building the rooms' : S.place === 'library' ? 'Filling the shelves' : S.place === 'works' ? 'Winding the clockwork' : S.place === 'paper' ? 'Cutting the paper' : S.place === 'nave' ? 'Building the cathedral' : S.place === 'disco' ? 'Hanging the mirror ball' : S.place === 'funnel' ? 'Weaving the vortex' : S.place === 'blocks' ? 'Stacking the blocks' : S.place === 'bones' ? 'Growing the coral' : S.place === 'forest' ? 'Watering the mushrooms' : S.place === 'canyon' ? 'Paving the road' : S.place === 'clouds' ? 'Raising the waves' : S.place === 'picture' ? 'Raising the picture' : S.place === 'whirl' ? 'Winding up the city' : S.place === 'crystal' ? 'Growing the crystals' : S.place === 'deep' ? 'Building the fractal world' : 'Building the city';
 let landed = '';
 function arrive(v) { if (crossing) return; if (v !== 'stand') { if (!trip.s) trip.reset(); landed = ''; setTimeout(howTo, 0); } else { trip.s = 0; if (city.b && small) city.free(); } }
 /* false until the place is there to be drawn */
@@ -546,7 +573,7 @@ const easeIO = x => x * x * (3 - 2 * x), sat = x => Math.max(0, Math.min(1, x));
 /* the next one inside the pupil: three objects with eyes, each found in the eye of the one before */
 function diver(q, k) {
   const key = growKey({ ...q, host: '', seed: q.seed }); if (key !== diveKey) { dives.forEach(d => d && d.W.free()); dives = []; diveKey = key; } const n = EYES.length, i = ((k % n) + n) % n, first = Math.max(0, EYES.indexOf(q.host));
-  if (!dives[i]) { const id = EYES[(first + i) % n], h = libraryHost(id), g = grow(h, { ...q, seed: q.seed + i, rings: Math.min(q.rings, 1) }); dives[i] = { h, W: R.upload(h, g, q.seed + i) }; } return dives[i];
+  if (!dives[i]) { const id = EYES[(first + i) % n], h = laced(libraryHost(id), q), g = grow(h, { ...q, seed: q.seed + i, rings: Math.min(q.rings, 1), lean: small || lite() }); dives[i] = { h, W: R.upload(h, g, q.seed + i) }; } return dives[i];
 }
 const DIVE = 15;
 function divePath(d, s, aspect, fov) {
@@ -558,7 +585,7 @@ function divePath(d, s, aspect, fov) {
 /* one form on its way to the next: the machinery folds away, the form flows, and new machinery grows */
 const SHIFT = 16; function shapes(q, t) {
   const L = Object.keys(HOSTS), first = L.indexOf(q.host) < 0 ? 0 : L.indexOf(q.host), nth = k => L[(first + k * 5) % L.length], k = Math.floor(t / SHIFT), u = t / SHIFT - k, key = growKey({ ...q, host: '' });
-  const have = k => { const id = key + '#' + k; let w = forms.get(id); if (!w) { const h = libraryHost(nth(k)), g = grow(h, { ...q, host: h.id, seed: q.seed + k }); w = { h, W: R.upload(h, g, q.seed + k), k }; forms.set(id, w); for (const [j, v] of forms) if (forms.size > 3 && v !== w && Math.abs(v.k - k) > 1) { v.W.free(); forms.delete(j); } } return w; };
+  const have = k => { const id = key + '#' + k; let w = forms.get(id); if (!w) { const h = laced(libraryHost(nth(k)), { ...q, seed: q.seed + k }), g = grow(h, { ...q, host: h.id, seed: q.seed + k, lean: small || lite() }); w = { h, W: R.upload(h, g, q.seed + k), k }; forms.set(id, w); for (const [j, v] of forms) if (forms.size > 3 && v !== w && Math.abs(v.k - k) > 1) { v.W.free(); forms.delete(j); } } return w; };
   const a = have(k); let grown = 1, morph = 0; if (k > 0 && u < .16) grown = easeIO(u / .16); if (u > .62) { grown = 1 - easeIO(sat((u - .62) / .16)); if (!a.next) { a.next = true; const b = have(k + 1), v = a.h.mesh.v, n = v.length / 9, D = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const p0 = [v[i * 9], v[i * 9 + 1], v[i * 9 + 2]]; let p = p0; for (let s = 0; s < 7; s++) { const d = b.h.field.sd(p); if (Math.abs(d) < .004) break; const g = b.h.field.grad(p); p = [p[0] - g[0] * d * .95, p[1] - g[1] * d * .95, p[2] - g[2] * d * .95]; } for (let j = 0; j < 3; j++) D[i * 3 + j] = p[j] - p0[j]; } R.morphTo(a.W, D); } morph = easeIO(sat((u - .78) / .22)); }
   return { a, grown, morph };
 }
@@ -566,8 +593,11 @@ const SLIP = 13;
 const rollAt = (q, t) => { if (!(q.slip > 0)) return q.sway || 0; const u = t * (.35 + q.slip * 1.3) / SLIP, k = Math.floor(u), f = sat((u - k - .72) / .28); return Math.PI / 2 * (k + easeIO(f)) + .05 * Math.sin(t * .5) * q.slip + (q.sway || 0); };
 const rolled = (c, a) => { if (!a) return c; const f = norm3(c.at.map((v, i) => v - c.eye[i])), X = norm3(cross3(f, [0, 1, 0])), Y = cross3(X, f); return { ...c, up: [0, 1, 2].map(i => Y[i] * Math.cos(a) + X[i] * Math.sin(a)) }; };
 const fineOf = p => (small ? 7 : 1.5) * (p === 'mirrors' ? 1.9 : 1);
+/* where ribbons of light have to be small to be seen, and where there is a form for the glass. Elsewhere it is everything */
+const TIGHT = { funnel: .8, blocks: .8, library: .95, alice: .6, deep: .9, rooms: .95, hall: .6, bones: .8, works: .8, crystal: .8 }, FORMED = new Set(['city', 'planet', 'tunnel', 'fair', 'hall', 'mirrors', 'bones', 'clouds', 'picture']);
 function placeScene(q, kind, at, view, over) {
   const more = view.past && !(q.place && q.place !== kind) ? view.past.filter((_, i) => i % 3 === 0 && i).map(e => ({ eye: e.eye, f: e.f, X: e.X, Y: e.Y })) : null, sc = city.scene(kind, { ball: ballAt(q.inside === S.inside ? easeIO(city.turned) : +!!q.inside), past: more, lean: small, views: [view, ...(more || []).map(e => ({ ...e, fov: view.fov, aspect: view.aspect }))], seed: q.seed, at, view, curl: q.curl2, solo: R.solo, twist: q.hturn, bends: q.hbend, snakes: q.snakes, faces: q.faces, tall: q.giants > 0, echo: q.echo, t: time, water: q.water, doors: q.doors, dolls: q.dolls, over, bob: trip.bob + trip.s * 14, yaw: trip.yaw, ride: kind === q.place && trip.ride ? trip.s : null }), near = 1 - .45 * Math.max(q.night, q.water);
+  sc.tight = TIGHT[kind] || 0; sc.formless = !FORMED.has(kind);
   if (kind === 'planet' && q.haze > .45) { const k = 1 - (q.haze - .45) * 1.55; sc.fog = [sc.fog[0] * k, sc.fog[1] * k, sc.fog[2], sc.fog[3]]; }      // its horizon is so near that haze has to come closer
   sc.fog = [sc.fog[0] * (1.5 - q.haze) * near, sc.fog[1] * (1.45 - q.haze) * near, sc.fog[2], sc.fog[3] || 0]; return sc;
 }
@@ -627,7 +657,7 @@ function instant(q, w, h, n, hq, two) {
   if (q.water > 0) { const S1 = city.b ? city.sea : (ownSea ||= new Sea(R)), L = c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }], swim = (to, t, k) => S1.around((W, M, p, r, scale, tint) => to.push({ W, M, scale, tint, k }), t), echoes = []; swim(L, time); if (q.echo > 0) for (const m of moments(time, small)) swim(echoes, m.at, m.k); c.scene = { ...c.scene, items: L, echoes }; }
   if (q.totem) { const L = (c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }]).flatMap(it => it.k == null && !it.tint && (it.W === R.solo || c.scene && c.scene.morph != null) ? halved(it) : [it]); c.scene = { ...c.scene, items: L }; }
   if (q.faces > 0) { const L = c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }]; faceRing(masks(), q.faces, time, (W, M, p, r, scale, tint, inv) => L.push({ W, M, scale, tint, inv, bright: true })); c.scene = { ...c.scene, items: L }; }
-  if (two && two.head) c = two.head(c);
+  if (two && two.head) c = two.head(c); else if (q.grotto) { const g = (cave ||= new Grotto(R)).item(c, aspect, q, small); c.scene = { ...c.scene, items: [...(c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }]), g.it], near: g.near, framed: true }; }
   /* eyes: at the pointer while things move, else straight at you */
   c.look = c.eye; if (point && q.motion && !rec && !(two && two.head)) { const f = norm3(c.at.map((v, i) => v - c.eye[i])), X = norm3(cross3(f, c.up || [0, 1, 0])), Y = cross3(X, f), tn = Math.tan(c.fov * Math.PI / 360), z = c.dist * .55; c.look = c.eye.map((v, i) => v + (f[i] + X[i] * point[0] * tn * aspect + Y[i] * point[1] * tn) * z); c.shy = true; } return { st, c };
 }
@@ -749,24 +779,24 @@ function vrFrame(H, layer, dt, hands) {
 }
 
 /* the card holds one grown object. A small picture of another look borrows it for a moment */
-const GRID = ['city', 'planet', 'tunnel', 'hall', 'fair', 'deep', ...Object.keys(city.own)]; let live = ''; const growKey = v => JSON.stringify([...GROWS].map(k => k === 'words' && v.host !== 'word' ? '' : v[k])), hostOf = v => v.host === 'mesh' && imported ? meshOf() : v.host === 'word' ? wordHost(v.words) : libraryHost(HOSTS[v.host] ? v.host : 'head');
-function giveBack() { if (needGrow && GRID.includes(S.place) && world && !needSolo) return; if (needGrow) regrow(); else if (onCard !== live) { R.setWorld(host, world, grownSeed, HOSTS[host.id] && host.id !== 'mesh' ? libraryHost(host.id, 3.4).mesh : null); onCard = live; dirty = true; } }
+const GRID = ['city', 'planet', 'tunnel', 'hall', 'fair', 'deep', ...Object.keys(city.own)]; let live = ''; const growKey = v => JSON.stringify([...GROWS].map(k => k === 'words' && v.host !== 'word' ? '' : v[k])), hostOf = v => laced(v.host === 'mesh' && imported ? meshOf() : v.host === 'word' ? wordHost(v.words) : libraryHost(HOSTS[v.host] ? v.host : 'head'), v);
+function giveBack() { if (needGrow && GRID.includes(S.place) && world && !needSolo) return; if (needGrow) regrow(); else if (onCard !== live) { R.setWorld(host, world, grownSeed, HOSTS[host.id] && host.id !== 'mesh' && !host.lace ? libraryHost(host.id, 3.4).mesh : null); onCard = live; dirty = true; } }
 let grownSeed = 0;
 const sketch = (v, w, h, n, wanted) => hold(async () => {
   if (wanted && !wanted()) return null; await R.tiles; reclad(true); giveBack(); const q = { ...S, ...v, dive: false, morph: false, nest: 0 }, k = growKey(q); if (q.place !== 'stand' && !city.b) await city.build(R, small, () => {});
-  if (!GRID.includes(q.place) && k !== onCard) { if (k === live) giveBack(); else { const o = hostOf(q); R.setWorld(o, grow(o, q), q.seed); onCard = k; } }
+  if (!GRID.includes(q.place) && k !== onCard) { if (k === live) giveBack(); else { const o = hostOf(q); R.setWorld(o, grow(o, { ...q, lean: small || lite() }), q.seed); onCard = k; } }
   const m = moment(q, w, h, 0, 5); return R.still(w, h, m.st, m.c, time, n, null, lensOf(q, time));
 });
 function regrow() {
   const t = performance.now(); needGrow = false; live = onCard = growKey(S); grownSeed = S.seed;
-  try { host = hostOf(S); world = grow(host, S); R.setWorld(host, world, S.seed, HOSTS[host.id] && host.id !== 'mesh' ? libraryHost(host.id, 3.4).mesh : null); if (!say.held) say(''); }
+  try { host = hostOf(S); world = grow(host, { ...S, lean: small || lite() }); R.setWorld(host, world, S.seed, HOSTS[host.id] && host.id !== 'mesh' && !host.lace ? libraryHost(host.id, 3.4).mesh : null); if (!say.held) say(''); }
   catch (e) { console.error(e); say('That did not grow: ' + e.message, 6000); }
   Object.assign(stats, { parts: world && world.count, tris: R.tris, folk: world && world.folk, actors: world && world.actors, ms: Math.round(performance.now() - t) }); dirty = true;
 }
 const hold = async fn => { while (busy) await new Promise(r => setTimeout(r, 40)); busy = true; try { return await fn(); } finally { busy = false; dirty = true; } };
-function shot(w, h, samples) { return hold(async () => { if (!R) throw new Error('The picture is not back yet'); await R.tiles; await kept; if (small) { if (T) { T.free(); T = null; } R.rough(1.7); } R.light(false); reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')); travel(0); const step = f => { if (f > 0 && w * h > 4e6) say('Rendering ' + Math.round(f * 100) + '%'); }; try { if (solid3()) return await still3(w, h, samples, step); const m = moment(S, w, h, 0, Math.min(16, samples)); return await R.still(w, h, m.st, m.c, time, samples, step, lensOf(S, time)); } finally { say(''); fit(); } }); }
+function shot(w, h, samples) { return hold(async () => { if (!R) throw new Error('The picture is not back yet'); await R.tiles; await kept; await R.ready(S); if (small) { if (T) { T.free(); T = null; } R.rough(1.7); } R.light(false); reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')); travel(0); const step = f => { if (f > 0 && w * h > 4e6) say('Rendering ' + Math.round(f * 100) + '%'); }; try { if (solid3()) return await still3(w, h, samples, step); const m = moment(S, w, h, 0, Math.min(16, samples)); return await R.still(w, h, m.st, m.c, time, samples, step, lensOf(S, time)); } finally { say(''); fit(); } }); }
 
-const TEMPO = { rooms: .62, library: .5, works: .55, paper: .6, nave: .6, disco: .55, funnel: .9, blocks: .8, bones: .6, forest: .6, canyon: .62, clouds: .75, picture: .85 };
+const TEMPO = { rooms: .62, library: .5, works: .55, paper: .6, nave: .6, disco: .55, funnel: .9, blocks: .8, bones: .6, forest: .6, canyon: .62, clouds: .75, picture: .85, whirl: .8, crystal: .6 };
 const NOROOM = 'This device ran out of room for the video. Try a smaller size.';
 /* how a video is drawn: the long side, looks per frame, frames a second. A phone starts further down the list, and further still
    after one that was too much. There every look waits for the last, so the card never has more to do than while you watch */
@@ -785,6 +815,7 @@ async function film(kind, o, along, round) {
     if (tune) { tune.pause(); stopBtn.hidden = false; stopBtn.textContent = 'Reading the song…'; try { tape = await tapeOf(ear.song, tune.currentTime, tune.duration, frames / fps + (round ? 3 : .5), small ? 480 : 720); kit.toast('Your song goes into the video. It is quiet here until that is saved'); } catch (e) { why = '. ' + e.message; } } else if (ear.kind === 'mic') why = '. It cannot listen to the room: for music in it, play a song from a file'; ear.cue(tape); if (!R) { ear.cue(null); if (tune && ear.audio === tune) tune.play().catch(() => {}); note(FKEY); if (wake) wake.release().catch(() => {}); stopBtn.hidden = true; stopBtn.textContent = 'Stop'; rec = null; kit.toast(NOROOM); return; }
     if (small) R.rough(lite() ? 2.1 : 1.7); giveBack(); if (T) { T.free(); T = null; } cv.width = w; cv.height = h; cv.classList.add('rec'); stopBtn.hidden = false; const Q = easel(w, h, 1), pw = Q.P.w, ph = Q.P.h, rest = async () => { if (pace && R) await R.caughtUp(); if (one.lost || !R) throw new Error(NOROOM); }; let L = null, near = 0;
     try {
+      if (R.ready(S)) { say('Preparing the ornament…'); await R.ready(S); say(''); }
       if (round) { if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')).finally(() => say('')); L = laps(frames, fps, !!tape); if (Q.way && !S.dive) { const z = Array.from({ length: 12 }, (_, i) => { L.go(Math.floor(i / 12 * frames)); return nearNow(pw, ph); }).filter(Boolean).sort((a, b) => a - b); near = z[z.length >> 2] || 0; } }
       const step = i => { if (L) return; if (i && tape) ear.hear(1 / fps); if (along) look1(along.at(i / (frames - 1))); else if (away() || S.dive) ; else if (S.vturn) cam.yaw = yaw0 + i / frames * Math.PI * 2; else cam.yaw = yaw0 + S.spin * .3 * i / fps; if (i && S.motion) onward(1 / fps); if (i && !along) travel(1 / fps); remember(i ? 1 / fps : 0); };
       const blob = await record({ canvas: cv, fmt, bitrate: Math.round(Math.min(60e6, w * h * fps * .22)), frames, fps, cancel: one, ctx: ear.ctx, sound: tape && ((secs, whole) => tape.sound(secs, L && whole ? L.fade / fps : 0)), onSkip: step, queue: pace ? 2 : 8, onProgress: (i, m) => { if (Date.now() - beat > 1000) { beat = Date.now(); note(FKEY, String(beat)); } stopBtn.textContent = 'Stop ' + Math.round(i / m * 100) + '%'; },
@@ -875,7 +906,7 @@ function tick(now) {
   } else if (lite()) { burst = 1; if (dirty) ease = Math.min(ease, .7); }
   /* as light as it goes, and still slow for a while: then it is this device */
   if (S.lite === 'auto' && !weary && !BARE && moving) { tired = Math.max(0, tired + (avg > SLOW && (small ? easeM <= .5 : burst <= 1) ? dt : -dt)); if (tired > 4) { weary = true; note(WKEY, '1'); fit(); kit.toast('Light mode is on, because this runs slowly here. You can change it under View & motion.'); } }
-  const way = solid3(); if (way && !S.dive) { const o = S.place + '|' + (away() ? '' : S.host); if (o !== nearOf) { nearOf = o; nearA = nearZ = 0; } nearZ = R.heard() || nearZ; const z = eased(nearA, nearZ, dt); if (z !== nearA) { nearA = z; dirty = true; } }
+  const way = solid3(); if (way && !S.dive) { const o = S.place + '|' + (away() ? '' : S.host + S.grotto); if (o !== nearOf) { nearOf = o; nearA = nearZ = 0; } nearZ = R.heard() || nearZ; const z = eased(nearA, nearZ, dt); if (z !== nearA) { nearA = z; dirty = true; } }
   if (dirty) { n = 0; dirty = false; } if (n >= GATHER) return;
   const q = Math.min(+S.res * (Math.round(ease * 8) / 8) * (way && !paired(way) ? .8 : 1), 4096 / Math.max(bw, bh));      // both eyes see the whole canvas then: twice the work
   if (!T || T.key !== easelKey(bw, bh, q)) { if (T) T.free(); T = easel(bw, bh, q); n = 0; }
@@ -911,7 +942,7 @@ cv.addEventListener('pointermove', e => { const h1 = handAt(e.clientX, e.clientY
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.25.1'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.27.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
     try { await R.tiles; await kept; if (T) { T.free(); T = null; } reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); fit(); }; photo = p; fit(); await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } fit(); done(); no(e); return; }
     await over; }); }); return ready;
 }

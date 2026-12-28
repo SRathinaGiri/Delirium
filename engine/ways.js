@@ -1,11 +1,11 @@
 /* ways.js — three worlds along a winding way: a canyon of towers with a shining road that climbs through it,
    a forest of giant mushrooms, and halls that look grown rather than built, like coral or the inside of a bone.
    Each is a piece of land one length long that fits onto itself, in a few versions. */
-import { add, mul, mad, cross, clamp, mix, norm, smooth, rng } from './vec.js?v=2.25.1';
-import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.25.1';
-import { RUN, FIG } from './accrete.js?v=2.25.1';
-import { ODDITIES, WALKERS } from './critters.js?v=2.25.1';
-import { UP, X, ZZ, TAU, seat, unseat, gather } from './place.js?v=2.25.1';
+import { add, mul, mad, cross, clamp, mix, norm, smooth, rng } from './vec.js?v=2.27.0';
+import { Builder, Z, zone, surfaceNets, dress } from './build.js?v=2.27.0';
+import { RUN, FIG } from './accrete.js?v=2.27.0';
+import { ODDITIES, WALKERS } from './critters.js?v=2.27.0';
+import { UP, X, ZZ, TAU, seat, unseat, gather } from './place.js?v=2.27.0';
 export const SMALL = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 700, ring = a => [Math.cos(a), 0, Math.sin(a)], turned = a => { const f = [Math.sin(a), 0, Math.cos(a)]; return [cross(UP, f), UP, f]; };
 /* what they have in common. L: one length, climb: how much higher the next one lies, road(z): where the way runs */
 export class Way {
@@ -47,7 +47,7 @@ function pave(W, B, bands, lift) {
   for (const [a, b, z, across, along] of bands) { const reps = Math.round(len[n] * along); B.grid(n, 1, (u, v) => { const i = Math.round(u * n), zz = u * L, s = W.slope(zz), k = 1 / Math.hypot(1, s), off = v ? a : b; return { p: [W.road(zz) + off * k, W.level(zz) + (W.ground ? W.ground(off, zz) : 0) + lift, zz - off * k * s], n: norm([0, 1, -W.climb / L]), uv: [len[i] / len[n] * reps, (v ? 0 : 1) * across] }; }, z); }
 }
 /* ── the canyon ── */
-const dark = (b, c, d, w, h, z) => { const t = cross(UP, d); b.box(add(c, [0, h * .4, 0]), mul(t, w), [0, h * .6, 0], mul(d, .05), z, 0); b.lathe([[w, 0], [w, .05], [0, .05]], 10, z, { c: add(c, [0, h, 0]), X: t, Y: d }); };
+export const dark = (b, c, d, w, h, z) => { const t = cross(UP, d); b.box(add(c, [0, h * .4, 0]), mul(t, w), [0, h * .6, 0], mul(d, .05), z, 0); b.lathe([[w, 0], [w, .05], [0, .05]], 10, z, { c: add(c, [0, h, 0]), X: t, Y: d }); };
 export function towers() {
   const O = k => zone(Z.ORN, k), P = k => zone(Z.PLAIN, k), M = k => zone(Z.METAL, k), B = k => zone(Z.BAND, k), D = k => zone(Z.MEDAL, k), K = k => zone(Z.DARK, k), T = {};
   const windows = (b, rows, r, n, w, h, k = 0) => rows.forEach((y, j) => { for (let i = 0; i < n; i++) { const d = ring((i + (j & 1) * .5 + k) / n * TAU); dark(b, add(mul(d, r(y)), [0, y, 0]), d, w, h, K(70 + (i * 3 + j) % 9)); } });
