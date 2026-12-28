@@ -4,28 +4,28 @@
    with other colors, turns and sizes. The grid repeats, so there is no end to it,
    and the drawing can curl it: along the way, until the far end of the city hangs
    overhead, or across it, into a tunnel. Positions here are on flat ground, y = 0. */
-import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.20.0';
-import { Builder, Z, zone } from './build.js?v=2.20.0';
-import { libraryHost } from './host.js?v=2.20.0';
-import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.20.0';
-import { somebody } from './people.js?v=2.20.0';
-import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.20.0';
+import { rng, add, mul, norm, cross, clamp, mix, dot, smooth } from './vec.js?v=2.21.0';
+import { Builder, Z, zone } from './build.js?v=2.21.0';
+import { libraryHost } from './host.js?v=2.21.0';
+import { CRITTERS, SPINS, ODDITIES, WALKERS } from './critters.js?v=2.21.0';
+import { somebody } from './people.js?v=2.21.0';
+import { grow, poser, to, FIG, RISE, RUN, TREAD } from './accrete.js?v=2.21.0';
 
-import { Hall, hallParts, HIGH } from './hall.js?v=2.20.0';
-import { Deep, deepParts } from './deep.js?v=2.20.0';
-import { Sea } from './sea.js?v=2.20.0';
-import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.20.0';
-import { Stairs } from './stairs.js?v=2.20.0';
-import { Alice } from './alice.js?v=2.20.0';
-import { Rooms } from './rooms.js?v=2.20.0';
-import { Library } from './library.js?v=2.20.0';
-import { Works } from './works.js?v=2.20.0';
-import { Paper } from './paper.js?v=2.20.0';
-import { Nave } from './nave.js?v=2.20.0';
-import { Disco } from './disco.js?v=2.20.0';
-import { faceParts } from './faces.js?v=2.20.0';
-import { moments } from './render.js?v=2.20.0';
-import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.20.0';
+import { Hall, hallParts, HIGH } from './hall.js?v=2.21.0';
+import { Deep, deepParts } from './deep.js?v=2.21.0';
+import { Sea } from './sea.js?v=2.21.0';
+import { doorParts, TO, DOOR, OPENS, axes, matrix, inside, leafAt, carried } from './doors.js?v=2.21.0';
+import { Stairs } from './stairs.js?v=2.21.0';
+import { Alice } from './alice.js?v=2.21.0';
+import { Rooms } from './rooms.js?v=2.21.0';
+import { Library } from './library.js?v=2.21.0';
+import { Works } from './works.js?v=2.21.0';
+import { Paper } from './paper.js?v=2.21.0';
+import { Nave } from './nave.js?v=2.21.0';
+import { Disco } from './disco.js?v=2.21.0';
+import { faceParts } from './faces.js?v=2.21.0';
+import { moments } from './render.js?v=2.21.0';
+import { track, rails, rides, hanging, layout, RIDES, NX, NZ } from './fair.js?v=2.21.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0], BASE = 1.8;            // an object's lowest point is y = -1.8
 export const PITCH = 5.4, BRIDGE = [1.75, 3.25];                // bridges keep to this band of heights
@@ -169,7 +169,7 @@ export class City {
       const c = this.cell(kind, seed, i, j), s = c.s, [ca, sa] = [[1, 0], [0, 1], [-1, 0], [0, -1]][c.turn], M = (k, cc, ss, h) => new Float32Array([cc * k, 0, -ss * k, 0, 0, k, 0, 0, ss * k, 0, cc * k, 0, x, h, z, 1]);
       if (kind === 'fair' && c.ride !== 'house') { const F = this.rides, Q = RIDES[c.ride], turned = c.ride === 'yard' ? [1, 0] : [ca, sa], m = M(1, turned[0], turned[1], 0); if (Q) add1(F[c.ride], m, x, Q.h / 2, z, Math.max(Q.r, Q.h / 2) * 1.25, 1, c.ride === 'yard' ? 3 : c.tint);
         if (c.ride === 'ferris') { const f = t => hanging(t).forEach((p, k) => { const g = m.slice(), e = [ca * p[0] + sa * p[2] + x, p[1], -sa * p[0] + ca * p[2] + z]; [g[12], g[13], g[14]] = e; add1(F.cabins[k % 4], g, e[0], e[1] - .25, e[2], .45, 1, c.tint + k); }); f(t); later.push(f); } }
-      else add1(c.b.W, M(s, ca, sa, BASE * s), x, 2 * s, z, 3.1 * s, s, c.tint, p => { const u = (p[0] - x) / s, w = (p[2] - z) / s; return [ca * u - sa * w, p[1] / s - BASE, sa * u + ca * w]; });
+      else add1(c.b.W, M(s, ca, sa, BASE * s), x, (o.tall ? 3.1 : 2) * s, z, (o.tall ? 4.9 : 3.1) * s, s, c.tint, p => { const u = (p[0] - x) / s, w = (p[2] - z) / s; return [ca * u - sa * w, p[1] / s - BASE, sa * u + ca * w]; });
       add1(this.side[c.side], M(1, 1, 0, BASE), x, .2, z, 3.9, 1, 7 + (c.tint % 5));
       if (c.bx) { const m = M(1, 1, 0, BASE); m[12] = x + P / 2; add1(this.arch[c.bx - 1], m, x + P / 2, 2.6, z, 2.9, 1, c.tint); }
       if (c.bz && kind !== 'tunnel') { const m = M(1, 0, 1, BASE); m[14] = z + P / 2; add1(this.arch[c.bz - 1], m, x, 2.6, z + P / 2, 2.9, 1, c.tint + 3); }

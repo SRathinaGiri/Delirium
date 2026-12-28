@@ -3,14 +3,14 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.20.0';
-import { Builder, Z, zone } from './build.js?v=2.20.0';
-import { outline } from './host.js?v=2.20.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.20.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.20.0';
-import { somebody, feet } from './people.js?v=2.20.0';
-import { settle } from './settle.js?v=2.20.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.20.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.21.0';
+import { Builder, Z, zone } from './build.js?v=2.21.0';
+import { outline } from './host.js?v=2.21.0';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.21.0';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.21.0';
+import { somebody, feet } from './people.js?v=2.21.0';
+import { settle } from './settle.js?v=2.21.0';
+import { route, fixed, coilSkin } from './coils.js?v=2.21.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 export const FIG = .205, RISE = .052, RUN = .072, TREAD = .011;      // TREAD: how far the plate of a step stands above its line
@@ -87,7 +87,7 @@ export function grow(host, S) {
   const lanes = [];                                         // headroom over stairs
   const inLane = (p, r) => { for (const q of lanes) { const d = q[3] + r; if (Math.abs(p[0] - q[0]) < d && Math.abs(p[1] - q[1]) < d && Math.abs(p[2] - q[2]) < d && dist(p, q) < d) return true; } return false; };
   const bare = (p, r) => {                                  // 0 inside the window, 1 well outside
-    let m = 1; if (S.bare <= 0) return 1;
+    let m = 1; if (S.bare <= 0) return 1; if (host.clear) return clamp(host.clear(p, r || 0) / .10 - (S.bare - 1) * .5, 0, 1);
     for (const b of host.bare) m = Math.min(m, clamp((dist(p, b) - (r || 0) - b[3] * S.bare) / .22, 0, 1));
     return m;
   };
@@ -222,10 +222,10 @@ export function grow(host, S) {
     const near = q => P.reduce((b, p) => dist(p, q) < dist(b, q) ? p : b);
     for (let i = 0; i < m; i++) { const a = Q[Math.round(i / m * (Q.length - 1))], b = Q[Math.round((i + 1) / m * (Q.length - 1))]; for (const z of [.05, -.05]) { const A = add(a, [0, 0, z]), N1 = near(b), n0 = near(a); rod(A, add(n0, [0, 0, z * 1.6]), .011, { seed: s0 }); rod(A, add(N1, [0, 0, z * 1.6]), .008, { seed: s0 + 1, metal: 1 }); } } }
   }
-  if (S.ribs > 1) { const b = host.bare[0], y = b ? clamp(b[1] - b[3] * S.bare * .95 - .10, -1.28, -.6) : -.72, c = [0, y, 0], v = norm([0, .10, 1]), side = norm(cross(v, [1, 0, 0])); rib(loop(c, [1, 0, 0], v, 0, TAU, .06, true), side, .075, .036, { c, closed: true }); }
-  if (S.ribs > 2) { const c = [0, cy, 0]; rib(loop(c, [0, 0, -1], UP, -.75, 1.62, .07), [1, 0, 0], .10, .04, { c }); }
-  if (S.ribs > 3) { const c = [0, .1, -.1], u = norm([1, .55, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .07), norm(cross(u, v)), .06, .032, { c }); }
-  if (S.ribs > 4) { const c = [0, .1, -.1], u = norm([1, -.75, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .09), norm(cross(u, v)), .055, .03, { c }); }
+  if (S.ribs > 1 && !host.clear) { const b = host.bare[0], y = b ? clamp(b[1] - b[3] * S.bare * .95 - .10, -1.28, -.6) : -.72, c = [0, y, 0], v = norm([0, .10, 1]), side = norm(cross(v, [1, 0, 0])); rib(loop(c, [1, 0, 0], v, 0, TAU, .06, true), side, .075, .036, { c, closed: true }); }
+  if (S.ribs > 2 && !host.clear) { const c = [0, cy, 0]; rib(loop(c, [0, 0, -1], UP, -.75, 1.62, .07), [1, 0, 0], .10, .04, { c }); }
+  if (S.ribs > 3 && !host.clear) { const c = [0, .1, -.1], u = norm([1, .55, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .07), norm(cross(u, v)), .06, .032, { c }); }
+  if (S.ribs > 4 && !host.clear) { const c = [0, .1, -.1], u = norm([1, -.75, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .09), norm(cross(u, v)), .055, .03, { c }); }
 
   /* piers and brackets that carry the stairs */
   for (const [p, n, o, t, hw, U] of piers) {
@@ -298,7 +298,7 @@ export function grow(host, S) {
 
   const skulls = Math.round(S.skulls);
   if (skulls > 0) {   // a few set by hand where they balance the picture, the rest where they land
-    const sets = [[-1.32, 1.02, .34, .5], [1.42, .95, .22, -.6], [.35, 1.72, .15, .1]];
+    const sets = host.clear ? [[-1.28, 1.30, .13, .4], [1.34, 1.26, .11, -.4], [.35, 1.72, .08, .1]] : [[-1.32, 1.02, .34, .5], [1.42, .95, .22, -.6], [.35, 1.72, .15, .1]];
     for (let i = 0; i < Math.min(skulls, S.plinth ? 3 : 0); i++) { const [x, z, s, yaw] = sets[i], p = [x, floor + s * 1.0, z]; if (flat(p) + s * .6 > 2.0 || inLane([x, floor + s * .5, z], s * .5) || G.sd(p) < s * .55) continue; const f = norm([Math.sin(yaw), 0, Math.cos(yaw)]); put('skull', p, cross(UP, f), UP, f, s, { tile: 2 }); G.stampBox(p, cross(UP, f), UP, f, [s * .7, s * .95, s * .8]); room('big', p, s, 0)(); }
     for (let i = 0, k = 3; k < skulls && i < 400; i++) { const q = spot(.05); if (!q || q.n[1] < .1) continue; const s = R.f(.09, .20) * S.size, p = mad(q.p, UP, s * .85); if (!usable(p, s, 1) || !room('big', p, s, .9)) continue; const f = norm([p[0] * .8, 0, p[2] + .5]); put('skull', p, cross(UP, f), UP, f, s, { tile: 1 }); G.stampBox(p, cross(UP, f), UP, f, [s * .7, s * .95, s * .8]); room('big', p, s, .9)(); k++; }
   }
@@ -388,6 +388,8 @@ export function grow(host, S) {
     for (let i = 0; i < N; i++) { const a = i / N * TAU, r = b[3] * S.bare * .97, o = [b[0] + Math.cos(a) * r, b[1] + Math.sin(a) * r, 2.6], t = hf.march(o, [0, 0, -1], 3.2); if (t == null) continue; const p = mad(o, [0, 0, -1], t); if (p[2] < b[2] - .9 || G.sd(mad(p, hf.grad(p), .02)) < .008 || inLane(p, 0)) continue; put(i % 6 ? 'pearl' : 'medal', p, ...frame(hf.grad(p)), i % 6 ? .017 : .034, { seed: sd + (i % 6 ? i % 2 : 5) }); }
   }
 
+  if (host.rim) { const sd = Math.floor(R() * 60000); host.rim.forEach(([x, y], i) => { if (y > floor + .02) put(i % 7 ? 'pearl' : 'medal', [x, y, host.deep - .004], ...frame([0, 0, 1]), i % 7 ? .0125 : .019, { seed: sd + (i % 7 ? i % 2 : 5) }); }); }
+
   /* ── chains and cables ── */
   const chain = (p, L) => { const s = .0165, st = s * 2.12, n = Math.floor(L / st), sd = Math.floor(R() * 60000); for (let i = 0; i < n; i++) { const q = mad(p, UP, -(i + .5) * st); i % 2 ? put('link', q, [1, 0, 0], UP, [0, 0, 1], s, { seed: sd }) : put('link', q, [0, 0, 1], UP, [-1, 0, 0], s, { seed: sd }); } const e = mad(p, UP, -n * st); if (R.ok(.6)) put('lantern', e, [1, 0, 0], UP, [0, 0, 1], R.f(.035, .06), { house: 3 }); else { const r = R.f(.03, .06); put('ball', mad(e, UP, -r), [1, 0, 0], UP, [0, 0, 1], r); } };
   const nc = Math.round(16 * S.chains), hang = arches.flatMap(a => a.P.filter((p, i) => p[1] > .1 && i % 3 === 0).map(p => mad(p, UP, -a.h)));
@@ -396,11 +398,11 @@ export function grow(host, S) {
   for (let i = 0, k = 0; i < 400 && k < nCable && posts.length > 4; i++) { const a = R.pick(posts), b = R.pick(posts), d = dist(a, b); if (d < .35 || d > 1.5) continue; const sag2 = d * R.f(.08, .25), P = []; let ok = true; for (let j = 0; j <= 16; j++) { const t = j / 16, q = lerp3(a, b, t); q[1] -= sag2 * 4 * t * (1 - t); if (j > 1 && j < 15 && (G.sd(q) < .01 || bare(q, 0) < .3 || inLane(q, 0))) ok = false; P.push(q); } if (!ok) continue; B.tube(P, .0058, 5, zone(R.ok(.5) ? Z.PLAIN : Z.METAL, kk()), { tu: 1 }); k++; }
 
   /* ── armillary rings ── */
-  const RD = [[[-.52, .36, .80], 1.98], [[.66, .62, .42], 1.84], [[.10, .97, .22], 2.12], [[-.80, .30, -.45], 2.06], [[.30, .22, .92], 2.24]];
+  const RD = host.clear ? [[[-.10, .16, .98], 1.98], [[.14, .06, .98], 1.84], [[.04, -.12, .98], 2.12], [[-.18, 0, .98], 1.70], [[.10, .16, .98], 2.24]] : [[[-.52, .36, .80], 1.98], [[.66, .62, .42], 1.84], [[.10, .97, .22], 2.12], [[-.80, .30, -.45], 2.06], [[.30, .22, .92], 2.24]];
   /* on a form with corners they are frames: square, or hexagonal */
   const RS = SIDES === 3 ? 4 : SIDES, rk = RS ? outline(RS, 0) : 1, sideOf = a => RS ? Math.round(a / (TAU / RS)) * TAU / RS : a, offCorner = a => RS ? TAU / RS / 2 - Math.abs(a - sideOf(a)) : 9;
   let riders = 0; for (let g = 0; g < Math.min(RD.length, S.rings); g++) {
-    const N = norm(add(RD[g][0], [R.f(-.09, .09), R.f(-.09, .09), R.f(-.09, .09)])), r = RD[g][1] * S.ringR, u = perp(N), v = cross(N, u), c = [0, .08, 0], b = new Builder(), gap = .042;
+    const N = norm(add(RD[g][0], [R.f(-.09, .09), R.f(-.09, .09), R.f(-.09, .09)])), r = RD[g][1] * S.ringR, u = perp(N), v = cross(N, u), c = [0, .08, host.clear ? -host.deep - .5 : 0], b = new Builder(), gap = .042;
     const dirAt = a => add(mul(u, Math.cos(a)), mul(v, Math.sin(a))), at = (a, q) => mad(c, dirAt(a), q * outline(RS, a)), circ = q => Array.from({ length: 160 }, (_, i) => at(i / 160 * TAU, q));
     b.tube(circ(r + gap), .013, 8, zone(Z.METAL, 1), { closed: true, tu: 1 }); b.tube(circ(r - gap), .013, 8, zone(Z.PLAIN, 2), { closed: true, tu: 1 });
     const group = g + 1, ties = 48; for (let i = 0; i < ties; i++) { const a = i / ties * TAU; rod(at(a, r - gap), at(a, r + gap), .0065, { group, metal: 1, seed: 900 + g }); }

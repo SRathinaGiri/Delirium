@@ -1,5 +1,5 @@
 /*!
- * snicker-kit.js v0.6.0+setups.4 — shared desktop control system for Brad Stefanov (snicker02) apps
+ * snicker-kit.js v0.6.0+setups.5 — shared desktop control system for Brad Stefanov (snicker02) apps
  * Delirium's copy: the shared kit 0.6.0 plus the Simple / My setup / Full setups (opts.levels). Only Delirium loads it;
  * changes to the shared kit on snicker02.github.io have to be brought over by hand.
  * MIT License — Copyright (c) 2026 Brad Stefanov (snicker02)
@@ -14,6 +14,7 @@
  *                                             {id, label, value: true},                 // toggle
  *                                             {id, label, value, options: [...]},       // choice
  *                                             {id, label, value: '#rrggbb'},            // color
+ *                                             {id, label, type: 'text', value: '', max: 24, clean: fn}, // a short text
  *                                             {id, label, type: 'gradient', value: null}, // Iris gradient {name, stops:[[t,'#hex']]}
  *                                             {id, label, run(kit)},                    // button
  *                                             {type: 'group', label} ] }],
@@ -69,7 +70,7 @@
 (function () {
   'use strict';
   if (window.SnickerKit) return;
-  var VERSION = '0.6.0+setups.4';
+  var VERSION = '0.6.0+setups.5';
   var PHONE_Q = '(max-width: 760px), (max-height: 500px) and (orientation: landscape)';
 
   var ICONS = {
@@ -206,6 +207,7 @@
         var st2 = v.stops.filter(function (x) { return x && isFinite(+x[0]) && /^#[0-9a-f]{6}$/i.test(x[1]); })
           .map(function (x) { return [clamp(+(+x[0]).toFixed(4), 0, 1), x[1].toLowerCase()]; });
         return st2.length ? { name: String(v.name || 'gradient'), stops: st2 } : null;
+      case 'text': return this.def.clean ? this.def.clean(v) : String(v == null ? '' : v).slice(0, 60);
       default: return v;
     }
   };
@@ -555,6 +557,14 @@
         inp.addEventListener('input', function () { kit.set(p.id, inp.value); });
         inp.addEventListener('change', function () { kit.set(p.id, inp.value); kit.commit(); });
         w.update = function () { sw.style.background = p.value; c.title = (tip ? tip + '\n' : '') + d.label + '  ' + p.value; if (inp.value !== p.value) inp.value = p.value; };
+      } else if (p.type === 'text') {
+        c = el('div', 'sk-cell sk-textc wide', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span>'); c.title = tip || d.label;
+        var txt = el('input', 'sk-text'); txt.type = 'text'; txt.maxLength = d.max || 60; txt.spellcheck = false; txt.setAttribute('aria-label', d.label);
+        txt.style.cssText = 'flex:1;min-width:0;height:22px;padding:0 6px;font:inherit;color:inherit;background:rgba(127,127,127,.16);border:1px solid rgba(127,127,127,.35);border-radius:4px'; c.appendChild(txt);
+        ['pointerdown', 'dblclick', 'keyup'].forEach(function (e) { txt.addEventListener(e, function (x) { x.stopPropagation(); }); });
+        txt.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') txt.blur(); });
+        txt.addEventListener('change', function () { kit.set(p.id, txt.value); kit.commit(); txt.value = p.value; });
+        w.update = function () { if (document.activeElement !== txt) txt.value = p.value; };
       } else if (p.type === 'gradient') {
         c = el('div', 'sk-cell sk-gradc wide', starBtn() + '<span class="sk-lab">' + esc(d.label) + '</span>' +
           '<span class="sk-gwrap" title="Pick from Iris"><canvas class="sk-gstrip" width="256" height="1"></canvas></span>' +
