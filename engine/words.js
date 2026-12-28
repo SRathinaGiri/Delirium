@@ -1,9 +1,9 @@
 /* words.js — your own words as the form to grow on.
    The letters are strokes of my own, not a typeface: whoever opens a link sees exactly the same ones, whatever is installed there.
    Thick stems, thinner cross strokes and small feet. Writing they do not cover comes from the device's own type instead. */
-import { Field, sampler, hollows } from './host.js?v=2.22.0';
-import { surfaceNets, dress, zone, Z } from './build.js?v=2.22.0';
-import { clamp } from './vec.js?v=2.22.0';
+import { Field, sampler, hollows } from './host.js?v=2.23.0';
+import { surfaceNets, dress, zone, Z } from './build.js?v=2.23.0';
+import { clamp } from './vec.js?v=2.23.0';
 
 export const MOST = 24;
 /* what may be written: one short line, without anything that cannot be seen */
@@ -34,6 +34,8 @@ function glyphs(line) {
     const top = m.some(q => q !== '\u0327' && q !== '\u0328'), k = top ? .80 : 1; out.push({ w: G[0], lines: [...G.slice(1).map(L => k === 1 ? L : L.map(([x, y]) => [x, y * k])), ...m.flatMap(q => MARKS[q]), ...(slash ? [c === 'Ø' ? [[.12, -.02], [.88, 1.02]] : c === 'Ł' ? [[-.16, .38], [.44, .62]] : [[-.2, .5], [.34, .5]]] : [])], foot: /[A-Z147]/.test(base) && base !== 'O' });
   } return out;
 }
+/* one line as pen strokes for writing on something: [[points, x from 0, y 0..1]], and how long it is. Whatever the strokes do not cover is left out */
+export function strokes(text) { const out = []; let x = 0; for (const c of Array.from(cleaned(text))) for (const g of glyphs(c) || []) { for (const L of g.lines) out.push(L.map(([u, v]) => [x + u * g.w, v])); x += g.w + .34; } return { lines: out, long: Math.max(0, x - .34) }; }
 const AIR = .34, SLIM = 2.5, WIDE = 3.86, FLOOR = -1.5, TALL = 3.06;
 const natural = L => { const g = glyphs(L); return g ? g.reduce((s, q) => s + q.w + AIR, -AIR) : Array.from(L).length * .8; };
 /* which words go on which line: whatever leaves the letters biggest */

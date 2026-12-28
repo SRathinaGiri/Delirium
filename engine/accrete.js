@@ -3,14 +3,16 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.22.0';
-import { Builder, Z, zone } from './build.js?v=2.22.0';
-import { outline } from './host.js?v=2.22.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.22.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.22.0';
-import { somebody, feet } from './people.js?v=2.22.0';
-import { settle } from './settle.js?v=2.22.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.22.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.23.0';
+import { Builder, Z, zone } from './build.js?v=2.23.0';
+import { outline } from './host.js?v=2.23.0';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.23.0';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.23.0';
+import { somebody, feet } from './people.js?v=2.23.0';
+import { SHROOMS, PLANTS } from './flora.js?v=2.23.0';
+import { strokes } from './words.js?v=2.23.0';
+import { settle } from './settle.js?v=2.23.0';
+import { route, fixed, coilSkin } from './coils.js?v=2.23.0';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 export const FIG = .205, RISE = .052, RUN = .072, TREAD = .011;      // TREAD: how far the plate of a step stands above its line
@@ -235,6 +237,29 @@ export function grow(host, S) {
     if (free) { const s = Math.min(.055, t2 / 6); put('column', [below[0], floor, below[2]], t, UP, cross(t, UP), [s, t2 / 3.96, s], { tile: 1 }); }
   }
 
+  /* ── giant ribbons: long bands that wind round the whole object, clear of everything, and close on themselves. They may carry words ── */
+  const R4 = rng(S.seed * 19 + 11), tapes = [], text = S.bands > 0 && S.bandT ? strokes(S.bandT) : null;
+  for (let k = 0; k < Math.round(S.bands || 0); k++) {
+    const w = R4.f(.085, .15) * (k ? 1 : 1.25), h = .013; let best = null;
+    for (let i = 0; i < 60; i++) {
+      const turns = R4.pick([1, 1, 2]), q = turns === 1 ? R4.pick([2, 3]) : R4.pick([1, 3]), A = R4.f(.30, .85), ph = R4() * TAU, up0 = R4.f(-.05, .35), lean = norm([R4.f(-1, 1) * .8, 1, R4.f(-1, 1) * .6]), u = perp(lean), v = cross(lean, u), n = 150 * turns, D = [], r = [];
+      for (let j = 0; j < n; j++) { const t = j / n * TAU, la = up0 + A * Math.sin(q * t + ph), a = t * turns, d = add(mul(add(mul(v, Math.cos(a)), mul(u, Math.sin(a))), Math.cos(la)), mul(lean, Math.sin(la))); D.push(d); const m = hf.march(mad([0, .05, 0], d, 2.6), mul(d, -1), 2.4, .02); r.push(m == null ? .7 : 2.6 - m); }
+      const s = smoothMax(r, 9, true).map((v, j) => Math.min(2.2, Math.max(v, .85) + .30 + w * .5 + .13 * Math.cos(q * j / n * TAU + ph) + .16 * Math.max(0, Math.sin(q * 2 * j / n * TAU + ph * 1.7)))), P = D.map((d, j) => mad([0, .05, 0], d, s[j])); let bad = 0;
+      P.forEach((p, j) => { if (p[1] < floor + w + .05) bad += 4; if (j % 3) return; if (p[2] > .1) for (const b of host.bare) if (Math.hypot(p[0] - b[0], p[1] - b[1]) < b[3] * S.bare * .95 + w * .6) { bad += 7; break; } if (inLane(p, w * .6)) bad += 1.5; for (const T of tapes) for (let z = 0; z < T.length; z += 6) if (dist(T[z], p) < .26) { bad += 1.2; break; } }); bad = bad / n + (turns === 1 ? .1 : 0); if (!best || bad < best.bad) best = { bad, P, n };
+    }
+    const { P, n } = best; { let x = 0; P.forEach((p, j) => { x += (P[(j + 1) % n][0] - p[0]) * Math.max(0, p[2]); }); if (x < 0) P.reverse(); }      // words read from left to right in front
+    const g = j => P[(j + n) % n], roll = R4.f(.2, .5), rp = R4() * TAU, line = [], T = [], out = [], side = [];
+    for (let j = 0; j <= n; j++) { const t = norm(sub(g(j + 1), g(j - 1))), o0 = tangent(t, sub(g(j), [0, .05, 0])), o = rotAbout(o0, t, roll * Math.sin(2 * j / n * TAU + rp)); line.push(g(j)); T.push(t); out.push(o); side.push(cross(o, t)); }
+    const own = text && text.long > 0, z = [zone(own ? Z.PLAIN : k % 2 ? Z.ORN : Z.BAND, kk()), zone(Z.METAL, kk()), zone(Z.BAND, kk())]; B.strap(line, out, side, w, h, [...z, zone(Z.METAL, kk())], { open: true });
+    for (const s of [1, -1]) B.tube(line.slice(0, n).map((p, j) => mad(p, side[j], s * w)), .011, 6, zone(Z.METAL, kk()), { closed: true, tu: 1 });
+    if (own) {      // raised letters, all the way round, with a bead between
+      const S1 = [0]; for (let j = 1; j <= n; j++) S1.push(S1[j - 1] + dist(line[j], line[j - 1])); const all = S1[n], big = w * 1.16, wide = big * .80, step0 = (text.long + 1.5) * wide, reps = Math.max(1, Math.min(14, Math.floor(all / step0))), step = all / reps, squeeze = Math.min(1, (step - wide) / ((text.long + .6) * wide)); const ink = zone(Z.DARK, kk()), bead = zone(Z.METAL, kk());
+      const on = (s, v, up) => { s = ((s % all) + all) % all; let lo = 0, hi = n; while (hi - lo > 1) { const m = lo + hi >> 1; S1[m] <= s ? lo = m : hi = m; } const f = (s - S1[lo]) / (S1[hi] - S1[lo] || 1), o = norm(lerp3(out[lo], out[hi], f)); return mad(mad(lerp3(line[lo], line[hi], f), norm(lerp3(side[lo], side[hi], f)), v), o, up); };
+      for (let i = 0; i < reps; i++) { for (const L of text.lines) { const Q = []; for (let j = 1; j < L.length; j++) { const m = Math.max(1, Math.ceil(Math.abs(L[j][0] - L[j - 1][0]) * 3)); for (let e = j === 1 ? 0 : 1; e <= m; e++) { const f = e / m; Q.push(on(i * step + (mix(L[j - 1][0], L[j][0], f) + .5) * wide * squeeze, (mix(L[j - 1][1], L[j][1], f) - .5) * big, h + .002)); } } if (Q.length > 1) B.tube(Q.filter((q, j) => !j || dist(q, Q[j - 1]) > 1e-4).length > 1 ? Q.filter((q, j) => !j || dist(q, Q[j - 1]) > 1e-4) : [Q[0], mad(Q[0], T[0], .004)], w * .085, 6, ink, { tu: 1, caps: true }); } const s = i * step + step - .35 * wide, c = on(s, 0, h); B.sphere(c, w * .20, 6, 10, bead); }
+    }
+    tapes.push(P); P.forEach((p, j) => { if (j % 4 === 0) lanes.push([...p, w * 1.15 + .02]); });
+  }
+
   /* ── scrolls: arms out of round mouths. They move, so nothing may grow on them ── */
   const coils = [];
   for (let k = 0; k < S.coils; k++) {
@@ -336,6 +361,20 @@ export function grow(host, S) {
     if (!usable(mad(p, n, h * s * .4), s, .8) || inLane(mad(p, n, h * s), s)) continue; const ok = room('big', p, s, .85); if (!ok) continue;
     stand(id, p, n, s, h, { spin: (SPINS[id] || 0) * (R3() < .5 ? 1 : -1), tile: 1, fat: .85 }); ok(); if (crown) crowns--; break;
   }
+  /* a totem: a sun on the crown and emblems one below the other. The other half of the picture is this one again, turned round (main.js) */
+  if (S.totem) {
+    const c = [0, 2.7, 0], t = G.march(c, [0, -1, 0], 4); let y = t == null ? 1.4 : 2.7 - t; y = Math.min(y, 1.72); put('column', [0, y - .05, 0], [1, 0, 0], UP, [0, 0, 1], [.05, .36 / 3.96, .05], { tile: 1 }); for (const s of [1, -1]) { put('sun', [0, y + .56, s * .01], [s, 0, 0], [0, 0, s], UP, .27, { tile: 1, seed: S.seed + 5 }); } lanes.push([0, y + .5, 0, .34]);
+    let k = 0; for (let q = Math.min(1.25, y - .22); q > floor + .16;) { const r = [.15, .11, .17, .12][k % 4] * S.size, o = [0, q, 2.6], m = G.march(o, [0, 0, -1], 5); q -= r * 2.1; if (m == null) continue; const p = mad(o, [0, 0, -1], m), n = norm(lerp3([0, 0, 1], G.grad(p, .12), .4)); n[0] = 0; if (bare(p, r * .7) < .25) continue; put(['medal', 'sun', 'port', 'gauge'][k % 4], mad(p, n, -.01), ...frame(norm(n)), r, { tile: 1, seed: S.seed + 40 + k }); room('big', p, r, .8) && room('big', p, r, .8)(); G.stampBox(p, ...frame(norm(n)), [r * .9, r * .12, r * .9]); k++; }
+  }
+  /* mushrooms, some with a town on the cap, and spiky plants. They look for the light: whatever the slope, they turn upward */
+  const sprout = (kinds, n, r0, r1, up) => {
+    for (let i = 0, k = 0; i < n * 60 && k < n; i++) {
+      const giant = k < n * .22, onG = R4.ok(giant ? .55 : .3); let q; if (onG && S.plinth) { const a = giant ? R4.f(-1.9, 1.9) : R4() * TAU, r = R4.f(.9, 1.85); q = { p: [Math.sin(a) * r, floor, Math.cos(a) * r], n: UP }; if (G.sd([q.p[0], floor + .12, q.p[2]]) < .09) continue; } else { const p0 = host.sampler.sample(R4), n0 = hf.grad(p0), o = mad(p0, n0, .6), t = G.march(o, mul(n0, -1), .7); if (t == null) continue; const p = mad(o, n0, -t); q = { p, n: G.grad(p, .07) }; }
+      if (q.n[1] < -.25 || q.p[1] < floor - .01) continue; const [id, h] = R4.pick(kinds), s = (giant ? R4.f(r1 * 1.7, r1 * 2.6) : R4.f(r0, r1)) * S.size * (id === 'shroomtown' && !giant ? 1.3 : 1), n1 = norm(mad(q.n, UP, up)), top = mad(q.p, n1, h * s * .78); if (onG && flat(q.p) + s * .5 > 1.98) continue;
+      if (inLane(top, s) || inLane(mad(q.p, n1, h * s * .3), s * .3) || bare(top, s * .8) < .6 || G.sd(top) < s * .62 || top[1] > 2.35) continue; const ok = room('big', top, s, .8); if (!ok) continue; stand(id, q.p, n1, s, h, { stamp: false, tile: 1 }); G.stampBox(mad(q.p, n1, h * s * .8), ...frame(n1), [s * .7, h * s * .16, s * .7]); G.stampBox(mad(q.p, n1, h * s * .3), ...frame(n1), [s * .15, h * s * .3, s * .15]); ok(); k++;
+    } };
+  if (S.shrooms > 0) sprout(SHROOMS, Math.round(16 * S.shrooms * area), .055, .115, 1.7);
+  if (S.plants > 0) sprout(PLANTS, Math.round(20 * S.plants * area), .06, .125, .9);
   layer('big', BIG, 46, .13, .25, .82, .42);
 
   /* ── pipes: walk the surface with square industrial bends ── */
@@ -397,6 +436,11 @@ export function grow(host, S) {
   const nCable = Math.round(22 * S.chains);
   for (let i = 0, k = 0; i < 400 && k < nCable && posts.length > 4; i++) { const a = R.pick(posts), b = R.pick(posts), d = dist(a, b); if (d < .35 || d > 1.5) continue; const sag2 = d * R.f(.08, .25), P = []; let ok = true; for (let j = 0; j <= 16; j++) { const t = j / 16, q = lerp3(a, b, t); q[1] -= sag2 * 4 * t * (1 - t); if (j > 1 && j < 15 && (G.sd(q) < .01 || bare(q, 0) < .3 || inLane(q, 0))) ok = false; P.push(q); } if (!ok) continue; B.tube(P, .0058, 5, zone(R.ok(.5) ? Z.PLAIN : Z.METAL, kk()), { tu: 1 }); k++; }
 
+  /* ornaments, moons and small balloons that hang from whatever juts out */
+  if (S.hangs > 0) { const n = Math.round(22 * S.hangs), sd = zone(Z.METAL, kk()); for (let i = 0, k = 0; i < 900 && k < n; i++) {
+    let p; const r = R4.f(.045, .095) * S.size; if (hang.length && R4.ok(.45)) p = add(R4.pick(hang), [0, 0, R4.f(-.12, .12)]); else { const p0 = host.sampler.sample(R4), n0 = hf.grad(p0); if (n0[1] > .35 || p0[1] < floor + .5) continue; const o = mad(p0, n0, .7), t = G.march(o, mul(n0, -1), .8); if (t == null) continue; p = mad(o, n0, -t - .01); const out = norm([n0[0], .15, n0[2]]), e = mad(p, out, r * 1.5 + .05); if (G.sd(e) < r * .9) continue; rod(mad(p, out, -.03), e, .008, { metal: 1 }); put('ball', e, [1, 0, 0], UP, [0, 0, 1], .014); p = e; }
+    const L = R4.f(.05, .34), long = L + r * 3; let free = p[1] - long > floor + .03; for (let y = L; y <= long && free; y += .05) if (G.sd([p[0], p[1] - y, p[2]]) < r * .85 || inLane([p[0], p[1] - y, p[2]], r)) free = false; if (!free || bare([p[0], p[1] - L - r, p[2]], r) < .4 || !room('chain', p, r * 1.4, 1)) continue; room('chain', p, r * 1.4, 1)(); const e = mad(p, UP, -L); B.tube([p, e], .004, 5, sd, { tu: 1 }); const a = R4.f(-.5, .5) + (p[2] < 0 ? Math.PI : 0) + p[0] * .5, f = [Math.sin(a), 0, Math.cos(a)]; put(R4.ok(.6) ? 'bauble' : 'crescent', e, cross(UP, f), UP, f, r, { tile: 1 }); k++; } }
+
   /* ── armillary rings ── */
   const RD = host.clear ? [[[-.10, .16, .98], 1.98], [[.14, .06, .98], 1.84], [[.04, -.12, .98], 2.12], [[-.18, 0, .98], 1.70], [[.10, .16, .98], 2.24]] : [[[-.52, .36, .80], 1.98], [[.66, .62, .42], 1.84], [[.10, .97, .22], 2.12], [[-.80, .30, -.45], 2.06], [[.30, .22, .92], 2.24]];
   /* on a form with corners they are frames: square, or hexagonal */
@@ -414,6 +458,9 @@ export function grow(host, S) {
     /* arms that hold it to the machine */
     for (let i = 0, k = 0; i < 40 && k < 3; i++) { const q = at(R() * TAU, r), d = norm(sub([0, clamp(q[1], -1.2, 1.2) * .7, 0], q)), t = G.march(q, d, 1.6); if (t == null || t < .08 || t > 1.1 || bare(mad(q, d, t), 0) < 1 || inLane(mad(q, d, t), .05)) continue; const e = mad(q, d, t); rod(q, mad(e, d, .05), .013, { metal: 1 }); put('drum', mad(e, d, .03), ...frame(mul(d, -1)), .045); put('drum', q, ...frame(d), .032); put('rod', mad(q, d, t * .5), perp(d), d, cross(perp(d), d), [.024, .05, .024]); k++; }
   }
+
+  /* hot-air balloons, drifting round it all */
+  if (S.balloons > 0) { const groups = [1, -1].map((v, g) => { rings.push({ c: [0, 0, 0], axis: norm([g ? .05 : -.04, 1, .03]), rate: v * (.045 + .02 * g) }); return rings.length; }), n = Math.round(S.balloons); for (let i = 0; i < n; i++) { const g = i % 2, a = (i + R4.f(-.25, .25)) / n * TAU + (n < 3 ? .7 : 0), s = R4.f(.13, .20), r = g ? 2.02 : 1.86, y = R4.f(-.1, 1.0) + (g ? .35 : 0), p = [Math.sin(a) * r, y, Math.cos(a) * r], b = R4() * TAU, f = [Math.sin(b), 0, Math.cos(b)]; put('balloon', p, cross(UP, f), UP, f, s, { group: groups[g], tile: 1, house: 0 }); put('point', mad(p, UP, s * .20), cross(UP, f), UP, f, s * .72, { group: groups[g] }); } }
 
   /* ── figures, for scale ── */
   let folk = riders; const who = (part, p, f, route, M) => { const s = FIG * R.f(.92, 1.06), w = to(M, p); put(part, w, to(M, cross(UP, f)), to(M, UP), to(M, f), s, { walks: route && route.path }); folk++; if (!route || !route.path) { const c = room('folk', w, .06, 1); if (c) c(); } if (route) actor(part, { ...route, f, s, M }); };

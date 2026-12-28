@@ -1,30 +1,30 @@
 /* Delirium — machinery that grows on a form. MIT, Brad Stefanov */
-import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.22.0';
-import { buildParts } from './engine/parts.js?v=2.22.0';
-import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.22.0';
-import { grow } from './engine/accrete.js?v=2.22.0';
-import { PALETTES } from './engine/palette.js?v=2.22.0';
-import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.22.0';
-import { wordHost, cleaned, MOST } from './engine/words.js?v=2.22.0';
-import { paletteOf, drifting } from './engine/iris.js?v=2.22.0';
-import { createRenderer } from './engine/render.js?v=2.22.0';
-import { faceRing } from './engine/faces.js?v=2.22.0';
-import { moments } from './engine/render.js?v=2.22.0';
-import { tapeOf } from './engine/tape.js?v=2.22.0';
-import { City, PLACES, ballAt } from './engine/city.js?v=2.22.0';
-import { course } from './engine/path.js?v=2.22.0';
-import { deepCourse, isView } from './engine/deep.js?v=2.22.0';
-import { Keys } from './ui/keys.js?v=2.22.0';
-import { Trip } from './engine/trip.js?v=2.22.0';
-import { Sea } from './engine/sea.js?v=2.22.0';
-import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.22.0';
-import { Ear } from './engine/sound.js?v=2.22.0';
-import { record, pickFormat, saveBlob } from './engine/video.js?v=2.22.0';
-import { sheet, layout, compose, printable } from './engine/poster.js?v=2.22.0';
-import { Poster } from './ui/poster.js?v=2.22.0';
-import { pack, unpack, usable } from './engine/link.js?v=2.22.0';
+import { OnPicture, any, nudge } from './ui/onpicture.js?v=2.23.0';
+import { buildParts } from './engine/parts.js?v=2.23.0';
+import { HOSTS, libraryHost, meshHost, parseOBJ, parseSTL } from './engine/host.js?v=2.23.0';
+import { grow } from './engine/accrete.js?v=2.23.0';
+import { PALETTES } from './engine/palette.js?v=2.23.0';
+import { WEATHER, OPEN, weatherOf } from './engine/weather.js?v=2.23.0';
+import { wordHost, cleaned, MOST } from './engine/words.js?v=2.23.0';
+import { paletteOf, drifting } from './engine/iris.js?v=2.23.0';
+import { createRenderer } from './engine/render.js?v=2.23.0';
+import { faceRing } from './engine/faces.js?v=2.23.0';
+import { moments } from './engine/render.js?v=2.23.0';
+import { tapeOf } from './engine/tape.js?v=2.23.0';
+import { City, PLACES, ballAt } from './engine/city.js?v=2.23.0';
+import { course } from './engine/path.js?v=2.23.0';
+import { deepCourse, isView } from './engine/deep.js?v=2.23.0';
+import { Keys } from './ui/keys.js?v=2.23.0';
+import { Trip } from './engine/trip.js?v=2.23.0';
+import { Sea } from './engine/sea.js?v=2.23.0';
+import { DOOR, OPENS, inside, out, carried } from './engine/doors.js?v=2.23.0';
+import { Ear } from './engine/sound.js?v=2.23.0';
+import { record, pickFormat, saveBlob } from './engine/video.js?v=2.23.0';
+import { sheet, layout, compose, printable } from './engine/poster.js?v=2.23.0';
+import { Poster } from './ui/poster.js?v=2.23.0';
+import { pack, unpack, usable } from './engine/link.js?v=2.23.0';
 
-const VERSION = '2.22.0', $ = id => document.getElementById(id);
+const VERSION = '2.23.0', $ = id => document.getElementById(id);
 const viewer = $('viewer'), cv = $('cv'), hint = $('hint'), msg = $('msg'), fileIn = $('file');
 const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 700;
 let gone = false;      // the browser has taken the graphics card away: that message stays until it is back
@@ -85,12 +85,13 @@ const sections = [
     p('bare', 'Bare window', 1, 0, 1.8, WD), p('patch', 'Patchwork', 1.5, .4, 4), p('hostTile', 'Pattern size', 3.4, 1, 9, WD)] },
   { id: 'growth', title: 'Growth', icon: 'sparkle', params: [
     p('seed', 'Seed', 1204, 1, 99999, { ...I, norand: true }), p('density', 'Density', 1.15, 0, small ? 1.6 : 2.5), p('depth', 'Depth', .5, 0, 1), p('size', 'Part size', 1, .6, 1.6),
-    p('gears', 'Gears', 1, 0, 2), p('pipes', 'Pipes', 1, 0, 2.5), p('greeble', 'Rivets', 1, 0, 3), p('skulls', 'Small skulls', 4, 0, 14, I), p('gizmos', 'Odd gizmos', 1, 0, 3), p('fractals', 'Fractal gizmos', 1, 0, 3), p('spirals', 'Spiral gizmos', 1, 0, 3),
+    p('gears', 'Gears', 1, 0, 2), p('pipes', 'Pipes', 1, 0, 2.5), p('greeble', 'Rivets', 1, 0, 3), p('skulls', 'Small skulls', 4, 0, 14, I), p('gizmos', 'Odd gizmos', 1, 0, 3), p('fractals', 'Fractal gizmos', 1, 0, 3), p('spirals', 'Spiral gizmos', 1, 0, 3), p('shrooms', 'Mushrooms', 0, 0, 3), p('plants', 'Spiky plants', 0, 0, 3), p('hangs', 'Ornaments & moons', 0, 0, 3, WD),
     { id: 'again', label: 'Grow another', run: explicit(k => { k.set('seed', newSeed()); k.commit(); }) },
     { id: 'follow', label: 'Buildings follow Growth and Structure', value: false, norand: true, wide: true },
     { id: 'confirm', label: 'Confirm changes before applying', value: localStorage.getItem(CKEY) !== '0', norand: true, wide: true }] },
   { id: 'structure', title: 'Structure', icon: 'layers', params: [
     p('ribs', 'Ribs & girders', 3, 0, 5, { ...I, ...WD }), p('escher', 'Escher gravity', .6, 0, 1, WD), p('stairs', 'Staircases', 2, 0, 5, I), p('stairW', 'Stair width', 1, .6, 1.6), p('coils', 'Scrolls', 4, 0, 12, I), p('coilSize', 'Scroll size', 1, .5, 2), p('curl', 'Curl width', 1, .75, 1.8), p('chains', 'Chains & cables', 1, 0, 3, WD),
+    p('bands', 'Giant ribbons', 0, 0, 6, { ...I, ...WD, norand: true }), { id: 'bandT', label: 'Ribbon words', type: 'text', value: '', max: MOST, clean: t => cleaned(t), norand: true, wide: true }, { id: 'totem', label: 'Both sides match, like a totem', value: false, norand: true, wide: true }, p('balloons', 'Hot-air balloons', 0, 0, 8, { ...I, ...WD }),
     p('rings', 'Rings', 2, 0, 5, I), p('ringR', 'Ring size', 1, .75, 1.3), p('spheres', 'Spheres', 1, 0, 2.5), p('eyes', 'Extra eyes', 8, 0, 60, I), p('people', 'Figures', 1, 0, 3), p('critters', 'Critters', 1, 0, 3), { id: 'plinth', label: 'Plinth', value: true, norand: true }, { id: 'base', label: 'Base and wheel shape', value: 'auto', options: opt({ auto: 'To suit the form', 0: 'Round', 3: 'Triangle', 4: 'Square', 6: 'Hexagon', 8: 'Octagon' }).sort((a, b) => (b.value === 'auto') - (a.value === 'auto')), wide: true, norand: true }] },
   { id: 'world', title: 'World & travel', icon: 'camera', params: [
     { id: 'place', label: 'World', value: 'stand', options: opt(PLACES), wide: true, norand: true }, { id: 'trip', label: 'Travel', value: 'glide', options: opt({ glide: 'Glide, or ride the coaster', fly: 'Fly', walk: 'Walk' }), wide: true, norand: true },
@@ -110,9 +111,9 @@ const sections = [
     p('poly', 'Many colors', .85, 0, 1, WD), p('tile', 'Ornament', 1, .5, 3), p('fracpat', 'Fractal patterns', .35, 0, 1, WD), p('relief', 'Carving', 1, 0, 3), p('flat', 'Flatness', .55, 0, 1), p('sheen', 'Metal sheen', .5, 0, 2, WD),
     { id: 'mono', label: 'Ink drawing', value: false, norand: true, wide: true }, p('bleed', 'Color bleeds back in', 0, 0, 1, { norand: true, wide: true }), p('ink', 'Ink outline', .9, 0, 1), p('inkW', 'Line width', 1.1, .5, 4, { unit: ' px' }), p('ao', 'Contact shade', 1, 0, 2.5, WD)] },
   { id: 'light', title: 'Light', icon: 'light', params: [
-    p('key', 'Key light', 1, 0, 2), p('sunA', 'Direction', -48, -180, 180, { ...I, unit: '°' }), p('sunE', 'Height', 46, 5, 88, { ...I, unit: '°' }), p('soft', 'Soft shadow', .8, 0, 4), p('night', 'Night', 0, 0, 1, { norand: true, wide: true }), p('water', 'Under water', 0, 0, 1, { norand: true, wide: true }), { id: 'weather', label: 'Weather', value: 'none', options: opt(WEATHER), norand: true, wide: true }, p('wamt', 'How much of it', .6, 0, 1, { norand: true, wide: true }), { id: 'sunCam', label: 'Light follows the view', value: true, norand: true, wide: true }] },
+    p('key', 'Key light', 1, 0, 2), p('sunA', 'Direction', -48, -180, 180, { ...I, unit: '°' }), p('sunE', 'Height', 46, 5, 88, { ...I, unit: '°' }), p('soft', 'Soft shadow', .8, 0, 4), p('glow', 'Glow from within', 0, 0, 1, { norand: true, wide: true }), p('night', 'Night', 0, 0, 1, { norand: true, wide: true }), p('water', 'Under water', 0, 0, 1, { norand: true, wide: true }), { id: 'weather', label: 'Weather', value: 'none', options: opt(WEATHER), norand: true, wide: true }, p('wamt', 'How much of it', .6, 0, 1, { norand: true, wide: true }), { id: 'sunCam', label: 'Light follows the view', value: true, norand: true, wide: true }] },
   { id: 'back', title: 'Backdrop', icon: 'post', params: [
-    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true }, { id: 'skyMove', label: 'Backdrop moves', value: true, norand: true, wide: true },
+    { id: 'bg', label: 'Backdrop', value: 'cosmos', options: opt({ cosmos: 'Cosmos', fractal: 'Fractal sky', vortex: 'Woven vortex', clouds: 'Clouds & waves', sun: 'Wheel only', print: 'Medallions', plain: 'Plain' }), wide: true }, { id: 'skyMove', label: 'Backdrop moves', value: true, norand: true, wide: true },
     p('halo', 'Wheel', .8, 0, 1), p('bgAmt', 'Strength', .8, 0, 1), { id: 'ownBg', label: 'Own color', value: false, norand: true }, { id: 'bgc', label: 'Color', value: '#0d1a3c', norand: true }, p('haze', 'Haze', .45, 0, 1)] },
   { id: 'finish', title: 'Finish', icon: 'render', params: [
     p('sat', 'Saturation', .92, 0, 2, { norand: true }), p('con', 'Contrast', 1.18, .5, 1.8, { norand: true }), p('tone', 'Brightness', 1, .5, 1.6, { norand: true }), p('vig', 'Vignette', .5, 0, 1, { norand: true }), p('grain', 'Paper grain', .12, 0, 1, { norand: true })] },
@@ -123,12 +124,12 @@ const sections = [
     { id: 'lite', label: 'Light mode', value: memo(LKEY, 'auto'), options: [{ value: 'auto', label: 'Auto: when it runs slowly' }, { value: 'light', label: 'Light: faster, plainer' }, { value: 'full', label: 'Full: everything' }], norand: true, wide: true },
     p('vlen', 'Video length', 8, 2, 60, { step: .1, unit: ' s', norand: true, wide: true }), { id: 'vfps', label: 'Frame rate', value: small ? '24' : '30', options: [{ value: '24', label: '24 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }], norand: true, wide: true }, { id: 'vturn', label: 'Video makes one full turn', value: true, norand: true, wide: true }] }
 ];
-const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters', 'words']);
+const GROWS = new Set(['host', 'zup', 'mturn', 'bare', 'seed', 'density', 'depth', 'size', 'gears', 'pipes', 'greeble', 'skulls', 'ribs', 'stairs', 'stairW', 'coils', 'coilSize', 'curl', 'chains', 'rings', 'ringR', 'spheres', 'people', 'plinth', 'escher', 'base', 'eyes', 'gizmos', 'fractals', 'spirals', 'critters', 'words', 'shrooms', 'plants', 'hangs', 'bands', 'bandT', 'totem', 'balloons']);
 /* ── what a setting needs ── Two ways out, so that none is ever without effect and silent about it.
    One that waits for a companion (a lens, ink drawing, motion) switches it on as soon as it is moved: edited().
    One that belongs to another place says so, and a click goes there: lacking() */
-const FOLLOWS = [...GROWS].filter(k => !['host', 'zup', 'mturn', 'seed', 'words'].includes(k)), GROWN = new Set(['city', 'planet', 'tunnel', 'fair', 'hall', 'stairs', 'alice', 'deep']), SKY = new Set(['hall', 'alice', 'deep']), FACED = new Set(['stand', 'city', 'planet', 'tunnel', 'fair', 'hall', 'nave']), DOORED = new Set(['city', 'tunnel', 'hall', 'fair', 'mirrors']);
-const HOME_ONLY = new Set(['halo', 'ownBg', 'bgc', 'spin', 'fov', 'sunCam', 'vturn']), HALLS = new Set(['hturn', 'hbend', 'snakes', 'hflip', 'dolls']);
+const FOLLOWS = [...GROWS].filter(k => !['host', 'zup', 'mturn', 'seed', 'words', 'bandT', 'totem'].includes(k)), GROWN = new Set(['city', 'planet', 'tunnel', 'fair', 'hall', 'stairs', 'alice', 'deep']), SKY = new Set(['hall', 'alice', 'deep']), SEALED = new Set(['funnel', 'blocks', 'bones']), FACED = new Set(['stand', 'city', 'planet', 'tunnel', 'fair', 'hall', 'nave']), DOORED = new Set(['city', 'tunnel', 'hall', 'fair', 'mirrors']);
+const HOME_ONLY = new Set(['halo', 'ownBg', 'bgc', 'spin', 'fov', 'sunCam', 'vturn', 'bandT', 'totem']), HALLS = new Set(['hturn', 'hbend', 'snakes', 'hflip', 'dolls']);
 const visit = (place, id, more = {}) => () => { adopt({ place, morph: false, dive: false, nest: 0, ...more }); kit.toast((place === 'stand' ? 'Back on its stand' : PLACES[place]) + ': ' + kit.param(id).def.label + ' works here'); };
 function lacking(id) {
   if (!kit || !S.place) return null; const at = S.place, stand = at === 'stand', go = (place, tag, tip) => ({ tag: tag + ' ›', short: { 'On its stand': 'Stand', 'In a world': 'World', 'Under a sky': 'Sky' }[tag] + ' ›', tip: tip || 'only works ' + (place === 'stand' ? 'for the object on its stand' : 'in: ' + PLACES[place]) + '. Click to go there', run: visit(place, id) });
@@ -137,7 +138,7 @@ function lacking(id) {
   if (HOME_ONLY.has(id) && !stand) return go('stand', 'On its stand'); if (HALLS.has(id) && at !== 'hall') return go('hall', 'Apartments'); if (id === 'inside' && at !== 'planet') return go('planet', 'Tiny planet'); if (id === 'curl2' && at !== 'city') return go('city', 'City');
   if ((id === 'tspeed' || id === 'tfov' || id === 'trip' || id === 'tstart' || id === 'newcity') && stand || id === 'trip' && at === 'deep') return go('city', stand ? 'In a world' : 'City', 'for traveling. Click to go to the city');
   if (id === 'doors' && !DOORED.has(at)) return go('city', 'City', 'there are none here. Click to go to the city');
-  if ((id === 'weather' || id === 'wamt') && !OPEN.has(at) || (id === 'bg' || id === 'skyMove' || id === 'bgAmt') && SKY.has(at) || (id === 'sunA' || id === 'sunE') && (at === 'nave' || at === 'disco') || id === 'flat' && at === 'disco') return go('city', 'Under a sky', 'needs open sky. Click to go to the city');
+  if ((id === 'weather' || id === 'wamt') && !OPEN.has(at) || (id === 'bg' || id === 'skyMove' || id === 'bgAmt') && (SKY.has(at) || SEALED.has(at)) || (id === 'sunA' || id === 'sunE') && ['nave', 'disco', 'funnel', 'blocks'].includes(at) || id === 'flat' && at === 'disco') return go('city', 'Under a sky', 'needs open sky. Click to go to the city');
   if (id === 'giants' && !TALL.has(at)) return go('city', 'Open places', 'giants need open space. Click to go to the city'); if (id === 'faces' && !FACED.has(at)) return go('city', 'City', 'there are none in this world. Click to go to the city');
   if ((id === 'echo' || id === 'doors') && lite()) return { tag: 'Not in Light mode ›', tip: 'left out while Light mode is on. Click to show everything', run: () => { kit.set('lite', 'full'); kit.commit(); kit.toast('Light mode is off'); } };
   if ((id === 'zup' || id === 'mturn') && !imported) return { tag: 'Needs a model ›', tip: 'for your own 3D model. Click to load one', run: () => fileIn.click() };
@@ -153,7 +154,7 @@ function edited(id, v, was, usual) {
   if (id !== 'host' && id !== 'words' && !off && (!usual || MOVING.has(id) && typeof v !== 'number')) {
     if (id === 'zup' || id === 'mturn') want('host', 'mesh');
     const some = (k, n) => { if (!(S[k] > 0)) o[k] = n; };
-    if (id === 'ringR') some('rings', 2); if (id === 'stairW') some('stairs', 2); if (id === 'coilSize' || id === 'curl' || id === 'coilMove') some('coils', 4); if (id === 'inkW') some('ink', .9); if (id === 'movers' || id === 'dance' || id === 'shades' || id === 'giants') some('people', 1); if (id === 'sunA' || id === 'sunE' || id === 'soft') some('key', 1);
+    if (id === 'ringR') some('rings', 2); if (id === 'bandT' && v) some('bands', 2); if (id === 'stairW') some('stairs', 2); if (id === 'coilSize' || id === 'curl' || id === 'coilMove') some('coils', 4); if (id === 'inkW') some('ink', .9); if (id === 'movers' || id === 'dance' || id === 'shades' || id === 'giants') some('people', 1); if (id === 'sunA' || id === 'sunE' || id === 'soft') some('key', 1);
     if (id === 'lensN') want('lens', 'kaleido'); if (id === 'lensTwist') want('lens', 'droste'); if (id === 'lensFold') want('lens', 'fold'); if (id === 'lensSpin' && S.lens === 'none') o.lens = 'kaleido';
     if (id === 'nestK') some('nest', 2); if (id === 'nest' || id === 'nestK' || id === 'morph' || id === 'dive') { want('place', 'stand'); for (const k of ['morph', 'dive']) if (k !== id) want(k, false); if (id === 'morph' || id === 'dive') want('nest', 0); }
     if (id === 'bleed') want('mono', true); if (id === 'bgc') want('ownBg', true); if (id === 'halo' && S.bg === 'print' || (id === 'halo' || id === 'bgAmt' || id === 'skyMove') && S.bg === 'plain') o.bg = 'cosmos';
@@ -167,6 +168,23 @@ function edited(id, v, was, usual) {
 const defs = ids => Object.fromEntries(sections.filter(s => ids.includes(s.id)).flatMap(s => s.params).filter(q => q.id && !q.run && !['confirm', 'host', 'words', 'seed', 'zup', 'mturn'].includes(q.id)).map(q => [q.id, q.value]));
 const GROW0 = defs(['hostSec', 'growth', 'structure']), LOOK0 = defs(['color', 'light', 'back', 'finish', 'mind', 'world']); for (const k of ['trip', 'tspeed', 'tfov', 'beat', 'gaze', 'dial', 'skyMove']) delete LOOK0[k]; delete GROW0.words;
 const LOOKS = [
+  ['Falling into the light', { place: 'funnel', seed: 3, palette: 'lapis', motion: true, tfov: 82 }, { at: 2 }],
+  ['Winding road', { place: 'canyon', seed: 3, palette: 'carnival', motion: true, tfov: 80 }, { at: 21 }],
+  ['Mushroom forest', { place: 'forest', seed: 3, palette: 'garden', motion: true, tfov: 80 }, { at: 16 }],
+  ['The great wave', { place: 'clouds', seed: 4, palette: 'coral', bg: 'clouds', motion: true, tfov: 80 }, { at: 8 }],
+  ['City under a head', { place: 'clouds', seed: 3, palette: 'lapis', motion: true, tfov: 80 }, { at: 6 }],
+  ['Halls of coral', { place: 'bones', seed: 3, palette: 'coral', motion: true, tfov: 82 }, { at: 9 }],
+  ['Falling blocks', { place: 'blocks', seed: 3, palette: 'coral', motion: true, tfov: 82 }, { at: 13 }],
+  ['Mushrooms by night', { place: 'forest', seed: 11, palette: 'coral', night: .8, motion: true, tfov: 80 }, { at: 5 }],
+  ['Light inside', { host: 'head', seed: 1204, palette: 'lapis', glow: 1, bg: 'vortex', rings: 1 }],
+  ['Mirrored totem', { host: 'mask', seed: 42, palette: 'carnival', totem: true, glow: .45, rings: 1, stairs: 2, coils: 6 }],
+  ['Wrapped in words', { host: 'head', seed: 1204, palette: 'lapis', bands: 3, bandT: 'DELIRIUM', rings: 0, density: .9 }],
+  ['Ape king', { host: 'ape', seed: 41, palette: 'garden', density: .9, stairs: 3, rings: 1, bg: 'clouds' }],
+  ['Winged mask', { host: 'mask', seed: 45, palette: 'coral', density: .75, stairs: 1, ribs: 1, rings: 1, hangs: 1.5 }],
+  ['Dragon', { host: 'dragon', seed: 43, palette: 'verdigris', density: .7, stairs: 1, ribs: 1, rings: 0, coils: 6, balloons: 4 }],
+  ['Tower in the clouds', { host: 'helter', seed: 44, palette: 'coral', density: .6, stairs: 1, ribs: 0, rings: 0, balloons: 8, bg: 'clouds', people: 1.8, coils: 2 }],
+  ['Mushroom head', { host: 'head', seed: 1207, palette: 'garden', shrooms: 3, plants: 2, density: .5, gizmos: .3, fractals: .3, spirals: .3, rings: 0, skulls: 1 }],
+  ['Hung with ornaments', { host: 'torso', seed: 31, palette: 'winter', hangs: 3, bands: 1, rings: 1, density: .8, night: .4 }],
   ['Lapis head', { host: 'head', seed: 1204, palette: 'lapis' }],
   ['In your own words', { host: 'word', seed: 1204, palette: 'lapis' }, { t: 4 }],
   ['First snow', { place: 'city', seed: 21, palette: 'winter', weather: 'snow', wamt: .65, motion: true, tfov: 70 }, { at: 26 }],
@@ -277,14 +295,14 @@ const FLOW = 12; let shade = 0, flowed = 0; const palOf = q => q.flow > 0 ? drif
 const adopt = v => explicit(k => { k.setAll(v); })(kit);
 const surprise = () => {
   const hosts = Object.keys(HOSTS); if (imported) hosts.push('mesh');
-  return { ...lookNow(), ...GROW0, seed: newSeed(), host: any(hosts), palette: any(Object.keys(PALETTES)), iris: null, deal: 0, density: .7 + Math.random() * .8, depth: Math.random(), size: .8 + Math.random() * .4, gears: .5 + Math.random(), pipes: .4 + Math.random() * 1.4, skulls: Math.floor(Math.random() * 8), ribs: 1 + Math.floor(Math.random() * 5), stairs: 1 + Math.floor(Math.random() * 4), rings: Math.floor(Math.random() * 5), coils: Math.floor(Math.random() * 8), coilSize: .8 + Math.random() * .7, fractals: Math.random() * 2.2, spirals: Math.random() * 2.2, escher: Math.random() < .15 ? 0 : .3 + Math.random() * .7, patch: 1 + Math.random() * 1.2, fracpat: Math.random(), bg: any(['cosmos', 'cosmos', 'cosmos', 'fractal']), eyes: Math.floor(Math.random() * 26), melt: Math.random() < .25 ? Math.random() * .6 : 0, breathe: Math.random() < .3 ? Math.random() * .8 : 0, smear: Math.random() < .12 ? .3 + Math.random() * .5 : 0, echo: Math.random() < .15 ? .4 + Math.random() * .5 : 0, faces: 0, living: Math.random() < .5 ? .2 + Math.random() * .6 : 0 };
+  return { ...lookNow(), ...GROW0, seed: newSeed(), host: any(hosts), palette: any(Object.keys(PALETTES)), iris: null, deal: 0, density: .7 + Math.random() * .8, depth: Math.random(), size: .8 + Math.random() * .4, gears: .5 + Math.random(), pipes: .4 + Math.random() * 1.4, skulls: Math.floor(Math.random() * 8), ribs: 1 + Math.floor(Math.random() * 5), stairs: 1 + Math.floor(Math.random() * 4), rings: Math.floor(Math.random() * 5), coils: Math.floor(Math.random() * 8), coilSize: .8 + Math.random() * .7, fractals: Math.random() * 2.2, spirals: Math.random() * 2.2, escher: Math.random() < .15 ? 0 : .3 + Math.random() * .7, patch: 1 + Math.random() * 1.2, fracpat: Math.random(), bg: any(['cosmos', 'cosmos', 'cosmos', 'fractal', 'vortex', 'clouds']), glow: Math.random() < .3 ? .3 + Math.random() * .6 : 0, shrooms: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, plants: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, hangs: Math.random() < .3 ? .5 + Math.random() * 1.5 : 0, bands: Math.random() < .2 ? 1 + Math.floor(Math.random() * 3) : 0, balloons: Math.random() < .25 ? 2 + Math.floor(Math.random() * 5) : 0, totem: Math.random() < .12, eyes: Math.floor(Math.random() * 26), melt: Math.random() < .25 ? Math.random() * .6 : 0, breathe: Math.random() < .3 ? Math.random() * .8 : 0, smear: Math.random() < .12 ? .3 + Math.random() * .5 : 0, echo: Math.random() < .15 ? .4 + Math.random() * .5 : 0, faces: 0, living: Math.random() < .5 ? .2 + Math.random() * .6 : 0 };
 };
 /* how far a variation may wander: wide enough to differ, never so far that the form is lost */
-const RANGE = { density: [.5, 1.6], depth: [0, 1], size: [.75, 1.35], gears: [.2, 1.9], pipes: [.2, 2], greeble: [.3, 2], skulls: [0, 10, 1], ribs: [0, 5, 1], stairs: [0, 5, 1], coils: [0, 9, 1], coilSize: [.7, 1.7], curl: [.8, 1.6], escher: [0, 1], chains: [0, 2.2], rings: [0, 5, 1], ringR: [.85, 1.25], spheres: [.3, 2], people: [.3, 2], gizmos: [.2, 2], fractals: [.2, 2.4], spirals: [.2, 2.4], critters: [.2, 2], patch: [.6, 3], hostTile: [2, 6], eyes: [0, 30, 1], curl2: [.3, 1], bare: [.6, 1.4], poly: [.5, 1], tile: [.7, 1.8], fracpat: [0, 1], relief: [.4, 2], flat: [.2, .8], sheen: [.1, 1.2], inkW: [.8, 1.8], sunE: [25, 70], halo: [.2, 1] };
+const RANGE = { density: [.5, 1.6], depth: [0, 1], size: [.75, 1.35], gears: [.2, 1.9], pipes: [.2, 2], greeble: [.3, 2], skulls: [0, 10, 1], ribs: [0, 5, 1], stairs: [0, 5, 1], coils: [0, 9, 1], coilSize: [.7, 1.7], curl: [.8, 1.6], escher: [0, 1], chains: [0, 2.2], rings: [0, 5, 1], ringR: [.85, 1.25], spheres: [.3, 2], people: [.3, 2], gizmos: [.2, 2], fractals: [.2, 2.4], spirals: [.2, 2.4], critters: [.2, 2], shrooms: [0, 2], plants: [0, 2], hangs: [0, 2], patch: [.6, 3], hostTile: [2, 6], eyes: [0, 30, 1], curl2: [.3, 1], bare: [.6, 1.4], poly: [.5, 1], tile: [.7, 1.8], fracpat: [0, 1], relief: [.4, 2], flat: [.2, .8], sheen: [.1, 1.2], inkW: [.8, 1.8], sunE: [25, 70], halo: [.2, 1] };
 function breed(p, s) {
   const v = { ...p }, same = p.place !== 'stand' && p.follow; for (const [k, [lo, hi, st]] of Object.entries(RANGE)) if (Math.random() < .3 + s * .4) v[k] = nudge(v[k], lo, hi, st || .01, s);
-  for (const k of ['melt', 'breathe', 'living']) if (p[k] > 0 || Math.random() < s * .35) v[k] = nudge(p[k], 0, k === 'melt' ? .7 : 1, .01, s);
-  if (Math.random() < .25 + s * .5) v.seed = newSeed(); if (Math.random() < s * .8) if (p.iris) v.deal = Math.floor(Math.random() * 12); else v.palette = any(Object.keys(PALETTES).filter(k => k !== p.palette)); if (Math.random() < s * .2) v.bg = any(['cosmos', 'sun', 'print', 'fractal']); if (same) for (const k of FOLLOWS) v[k] = p[k]; return v;
+  for (const k of ['melt', 'breathe', 'living', 'glow']) if (p[k] > 0 || Math.random() < s * .35) v[k] = nudge(p[k], 0, k === 'melt' ? .7 : 1, .01, s);
+  if (Math.random() < .25 + s * .5) v.seed = newSeed(); if (Math.random() < s * .8) if (p.iris) v.deal = Math.floor(Math.random() * 12); else v.palette = any(Object.keys(PALETTES).filter(k => k !== p.palette)); if (Math.random() < s * .2) v.bg = any(['cosmos', 'sun', 'print', 'fractal', 'vortex', 'clouds']); if (same) for (const k of FOLLOWS) v[k] = p[k]; return v;
 }
 
 /* ── Simple and My setup: the bar on the picture ── */
@@ -311,12 +329,12 @@ const goTo = place => put({ place, ...(place !== 'stand' ? { motion: true, morph
 const flip = (id, v) => () => put({ [id]: S[id] > 0 ? 0 : v, motion: true }), lens = v => () => put({ lens: S.lens === v ? 'none' : v, motion: true });
 /* key: [name, press, is it on, picture settings for tools/thumbs.mjs] */
 const TRIPS = {
-  melt: ['Melt', flip('melt', .55), () => S.melt > 0], breathe: ['Breathe', flip('breathe', .7), () => S.breathe > 0], smear: ['Smeared time', () => put({ smear: S.smear > 0 ? 0 : .7, dive: false, motion: true }), () => S.smear > 0], echo: ['Echo trails', flip('echo', .7), () => S.echo > 0], faces: ['Faces that follow you', () => { put({ faces: S.faces > 0 ? 0 : .8, motion: true }); if (S.faces > 0 && ['mirrors', 'deep'].includes(S.place)) kit.toast('There are none in this world. Look for them in the city, the apartments or on the stand'); }, () => S.faces > 0], living: ['Living patterns', flip('living', .6), () => S.living > 0], slip: ['Gravity slips', flip('slip', .5), () => S.slip > 0], kaleido: ['Kaleidoscope', lens('kaleido'), () => S.lens === 'kaleido'], droste: ['Endless spiral', lens('droste'), () => S.lens === 'droste'],
+  glow: ['Glow from within', () => put({ glow: S.glow > 0 ? 0 : .7 }), () => S.glow > 0], melt: ['Melt', flip('melt', .55), () => S.melt > 0], breathe: ['Breathe', flip('breathe', .7), () => S.breathe > 0], smear: ['Smeared time', () => put({ smear: S.smear > 0 ? 0 : .7, dive: false, motion: true }), () => S.smear > 0], echo: ['Echo trails', flip('echo', .7), () => S.echo > 0], faces: ['Faces that follow you', () => { put({ faces: S.faces > 0 ? 0 : .8, motion: true }); if (S.faces > 0 && ['mirrors', 'deep'].includes(S.place)) kit.toast('There are none in this world. Look for them in the city, the apartments or on the stand'); }, () => S.faces > 0], living: ['Living patterns', flip('living', .6), () => S.living > 0], slip: ['Gravity slips', flip('slip', .5), () => S.slip > 0], kaleido: ['Kaleidoscope', lens('kaleido'), () => S.lens === 'kaleido'], droste: ['Endless spiral', lens('droste'), () => S.lens === 'droste'],
   frame: ['Picture in a picture', () => { if (S.lens !== 'frame') time = 0; lens('frame')(); }, () => S.lens === 'frame'], fold: ['Fractal mirror', lens('fold'), () => S.lens === 'fold'], nest: ['Grows itself', () => put({ nest: S.nest ? 0 : 2, morph: false, dive: false, place: 'stand', motion: true }), () => S.nest > 0],
   morph: ['Shape-shift', () => put({ morph: !S.morph, nest: 0, dive: false, place: 'stand', motion: true }), () => S.morph], dive: ['Endless zoom', () => put({ dive: !S.dive, nest: 0, morph: false, place: 'stand', motion: true }), () => S.dive], dance: ['Everybody dances', () => put({ dance: !S.dance, motion: true }), () => S.dance], shades: ['Shadows come alive', flip('shades', .8), () => S.shades > 0],
   giants: ['Growing giants', () => { put({ giants: S.giants > 0 ? 0 : .6, motion: true }); if (S.giants > 0 && !TALL.has(S.place)) kit.toast('There is no room for them in here. Look for them in the city, on the tiny planet, at the carnival or on the stand'); }, () => S.giants > 0]
 }, SOUND = { song: ['Play a song', () => songIn.click(), () => ear.kind === 'file'], mic: ['Listen to the room', () => listen(() => ear.mic()), () => ear.kind === 'mic'], hush: ['Music off', () => ear.stop(), () => false] };
-const none = () => { ear.stop(); put({ dial: 0, echo: 0, faces: 0, smear: 0, melt: 0, breathe: 0, living: 0, slip: 0, lens: 'none', morph: false, dive: false, nest: 0, dance: false, shades: 0, giants: 0 }); };
+const none = () => { ear.stop(); put({ dial: 0, echo: 0, faces: 0, smear: 0, melt: 0, breathe: 0, living: 0, slip: 0, lens: 'none', morph: false, dive: false, nest: 0, dance: false, shades: 0, giants: 0, glow: 0 }); };
 /* Iris is the gradient workshop beside this app; its library is shared by all of them (shared/gradients.js on the site) */
 const iris = async k => {
   const G = window.SnickerGradients; if (!G) { kit.toast('Iris cannot be reached right now'); return; }
@@ -353,7 +371,7 @@ const samePlace = () => path.place === S.place && (S.place === 'stand' || S.plac
 const toPath = () => { const v = {}; if (path.place !== S.place) v.place = path.place; if (!samePlace()) v.seed = path.seed; if (path.place !== 'stand' && S.trip !== 'fly') v.trip = 'fly'; if (Object.keys(v).length) put({ ...v, ...(v.place && v.place !== 'stand' ? { morph: false, dive: false, nest: 0 } : {}) }); if (away()) { trip.enter(kindOf(S.place)); landed = S.place + S.seed + S.trip; } };
 const stopPath = () => { if (play) { play = null; dirty = true; } };
 /* until the city stands, what is in the way is not known */
-const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = path.place === 'deep' ? deepCourse(path.list.map(p => p.v), { seed: path.seed, times: path.times }) : course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' || path.place === 'alice' ? .7 : path.place === 'stairs' ? 1.4 : ['rooms', 'library', 'disco'].includes(path.place) ? 1 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => (city.own[path.place] && city.own[path.place].low || city.ground(path.place, path.seed, p)) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
+const solid = () => path.place !== 'stand' && !!city.b, wayNow = () => { if (way && way.solid === solid() && way.over === S.hflip) return way; way = path.place === 'deep' ? deepCourse(path.list.map(p => p.v), { seed: path.seed, times: path.times }) : course(path.list.map(p => p.v), { times: path.times, ...(path.place === 'stand' ? { space: 0, turn: [0] } : { unit: path.place === 'hall' || path.place === 'alice' ? .7 : path.place === 'stairs' ? 1.4 : ['rooms', 'library', 'disco', 'bones'].includes(path.place) ? 1 : 2.2, ...(solid() ? { clear: p => city.clear(path.place, path.seed, p, S.hflip), low: p => (city.own[path.place] && city.own[path.place].low || city.ground(path.place, path.seed, p)) + .07 } : {}) }) }); way.solid = solid(); way.over = S.hflip; return way; };
 const snap = p => sketch({}, 240, 150, 8).then(c => { if (c) { p.pic = c.toDataURL('image/jpeg', .8); keep(); } }).catch(console.error);
 const secs = () => { const n = path.list.length; if (n < 2) return []; const q = wayNow().stops; return q.slice(1).map((v, i) => (v - q[i]) * S.vlen); };
 /* before every change */
@@ -472,10 +490,10 @@ cv.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); gone 
 const style = () => ({ ...S, sides: S.base === 'auto' ? (host && host.sides) || 0 : +S.base, pal: palOf(S), voidc: S.ownBg ? S.bgc : null, wx: weatherOf(S, S.place) });
 const stats = {};
 /* ── what is to be seen at a moment: a grown object, a trip through a place, or a zoom that never ends ── */
-const HINTS = { rooms: 'climb any stairs and the room rolls over', library: 'step off the gallery and you sink slowly', works: 'mind the pendulums', paper: 'houses fold up as you come near', nave: 'the windows never stop blooming', disco: 'the ceiling is a dance floor too' };
+const HINTS = { rooms: 'climb any stairs and the room rolls over', library: 'step off the gallery and you sink slowly', works: 'mind the pendulums', paper: 'houses fold up as you come near', nave: 'the windows never stop blooming', disco: 'the ceiling is a dance floor too', funnel: 'the light at the bottom never comes nearer', blocks: 'mind the blocks', bones: 'look through the holes', forest: 'somebody lives in every stem', canyon: 'the road goes up forever', clouds: 'you can walk on the water' };
 function howTo() { if (drift) return; if (away()) kit.toast(S.trip === 'glide' ? 'Drag to look around' + (S.doors && S.place !== 'fair' && ['city', 'tunnel', 'hall'].includes(S.place) ? ' · ' + (coarse ? 'tap' : 'click') + ' an open door to go through it' : '') : coarse ? 'Drag to look · pinch to go · two fingers to slide · double-tap to keep going' : S.trip === 'fly' || S.place === 'deep' ? 'W A S D to fly · Space / C up and down · drag to look · Shift is faster' : 'W A S D to walk · drag to look' + (S.place === 'stairs' ? ' · however far you climb, you come back' : S.place === 'alice' ? ' · every door makes you bigger or smaller' : HINTS[S.place] ? ' · ' + HINTS[S.place] : ' · walk through any open door')); }
 const listen = async fn => { try { await fn(); put({ motion: true, ...(S.living > 0 ? {} : { living: .35 }) }); kit.toast('Moving to: ' + ear.name); } catch (e) { kit.toast(e.name === 'NotAllowedError' ? 'The microphone was not allowed' : e.message); } };
-const BUILD = () => S.place === 'hall' ? 'Building the apartments' : S.place === 'fair' ? 'Building the carnival' : S.place === 'planet' ? 'Building the planet' : S.place === 'stairs' ? 'Building the staircase' : S.place === 'alice' ? 'Building the hallway' : S.place === 'rooms' ? 'Building the rooms' : S.place === 'library' ? 'Filling the shelves' : S.place === 'works' ? 'Winding the clockwork' : S.place === 'paper' ? 'Cutting the paper' : S.place === 'nave' ? 'Building the cathedral' : S.place === 'disco' ? 'Hanging the mirror ball' : S.place === 'deep' ? 'Building the fractal world' : 'Building the city';
+const BUILD = () => S.place === 'hall' ? 'Building the apartments' : S.place === 'fair' ? 'Building the carnival' : S.place === 'planet' ? 'Building the planet' : S.place === 'stairs' ? 'Building the staircase' : S.place === 'alice' ? 'Building the hallway' : S.place === 'rooms' ? 'Building the rooms' : S.place === 'library' ? 'Filling the shelves' : S.place === 'works' ? 'Winding the clockwork' : S.place === 'paper' ? 'Cutting the paper' : S.place === 'nave' ? 'Building the cathedral' : S.place === 'disco' ? 'Hanging the mirror ball' : S.place === 'funnel' ? 'Weaving the vortex' : S.place === 'blocks' ? 'Stacking the blocks' : S.place === 'bones' ? 'Growing the coral' : S.place === 'forest' ? 'Watering the mushrooms' : S.place === 'canyon' ? 'Paving the road' : S.place === 'clouds' ? 'Raising the waves' : S.place === 'deep' ? 'Building the fractal world' : 'Building the city';
 let landed = '';
 function arrive(v) { if (crossing) return; if (v !== 'stand') { if (!trip.s) trip.reset(); landed = ''; setTimeout(howTo, 0); } else { trip.s = 0; if (city.b && small) city.free(); } }
 /* false until the place is there to be drawn */
@@ -491,6 +509,8 @@ function ready(q) {
 }
 const masks = () => city.b ? city.masks.hung : (ownMask ||= city.loneMask(R));
 const EYES = Object.keys(HOSTS).filter(k => HOSTS[k].eyes.length), IDENT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+/* a totem: the right half, and the same half again, turned round. Two solid halves that meet in the middle, so one can walk round it */
+const halved = it => { const M = it.M.slice(), x = it.M[12]; M[0] = -M[0]; M[4] = -M[4]; M[8] = -M[8]; return [{ ...it, half: [1, x] }, { ...it, M, half: [-1, x], inv: p => { const q = it.inv ? it.inv(p) : p; return [-q[0], q[1], q[2]]; } }]; };
 const easeIO = x => x * x * (3 - 2 * x), sat = x => Math.max(0, Math.min(1, x));
 /* the next one inside the pupil: three objects with eyes, each found in the eye of the one before */
 function diver(q, k) {
@@ -570,6 +590,7 @@ function instant(q, w, h, n, hq) {
   if (q.morph) { const m = shapes(q, time); c.scene = { items: [{ W: m.a.W, M: IDENT }], morph: m.morph, grown: m.grown }; if (q.base === 'auto') st.sides = 0; }
   c = rolled(c, rollAt(q, time)); c.beatT = beatT; c.beat = ear.low * S.beat;
   if (q.water > 0) { const S1 = city.b ? city.sea : (ownSea ||= new Sea(R)), L = c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }], swim = (to, t, k) => S1.around((W, M, p, r, scale, tint) => to.push({ W, M, scale, tint, k }), t), echoes = []; swim(L, time); if (q.echo > 0) for (const m of moments(time, small)) swim(echoes, m.at, m.k); c.scene = { ...c.scene, items: L, echoes }; }
+  if (q.totem) { const L = (c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }]).flatMap(it => it.k == null && !it.tint && (it.W === R.solo || c.scene && c.scene.morph != null) ? halved(it) : [it]); c.scene = { ...c.scene, items: L }; }
   if (q.faces > 0) { const L = c.scene ? c.scene.items : [{ W: R.solo, M: IDENT }]; faceRing(masks(), q.faces, time, (W, M, p, r, scale, tint, inv) => L.push({ W, M, scale, tint, inv, bright: true })); c.scene = { ...c.scene, items: L }; }
   /* eyes: at the pointer while things move, else straight at you */
   c.look = c.eye; if (point && q.motion && !rec) { const f = norm3(c.at.map((v, i) => v - c.eye[i])), X = norm3(cross3(f, c.up || [0, 1, 0])), Y = cross3(X, f), tn = Math.tan(c.fov * Math.PI / 360), z = c.dist * .55; c.look = c.eye.map((v, i) => v + (f[i] + X[i] * point[0] * tn * aspect + Y[i] * point[1] * tn) * z); c.shy = true; } return { st, c };
@@ -614,7 +635,7 @@ const CLIMB = 13, BUDS = [[.7071, .7071], [-.7071, .7071], [.7071, -.7071], [-.7
     const ks = k * last, a = (2.22 + 2.22 * ks * .82) * sc; BUDS.forEach(([x, y], j) => { if (3 - j !== from) put([o[0] + x * a, o[1] - 1.8 * (1 - ks) * sc, o[2] + y * a], sc * ks, lv - 1, j); }); put([o[0], o[1] + (2.12 + 1.8 * ks) * sc, o[2]], sc * ks, lv - 1, -1);
   };
   put([0, F - (up / k + F) / z, 0], 1 / k / z, q.nest + 1, -1);      // the world grows and the camera stays, so one round ends exactly where the next begins
-  return { ...c0, eye, at, dist: D, scene: { items, near: D * .12, far: D * 5, fog: [D * 1.1, D * 2.2, .8, 0], shadow: [0, .6, 0, 4.6] } };
+  return { ...c0, eye, at, dist: D, scene: { items: q.totem ? items.flatMap(halved) : items, near: D * .12, far: D * 5, fog: [D * 1.1, D * 2.2, .8, 0], shadow: [0, .6, 0, 4.6] } };
 }
 const lensOf = (q0, t) => { const q = tripped(q0, t); return q.lens === 'kaleido' ? [1, q.lensN, t * q.lensSpin * .25 + .35, 0] : q.lens === 'droste' ? [2, q.lensTwist, t * q.lensSpin * .55, t * q.lensSpin * .12] : q.lens === 'frame' ? [3, 0, t * q.lensSpin * .25, 0] : q.lens === 'fold' ? [4, q.lensFold, .62 + t * q.lensSpin * .12, 0] : q.thru > .01 ? [1, 6, t * .06 + .35, 0, q.thru] : null; };
 let well0 = null, beatT = 0, point = null; const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm3 = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
@@ -648,7 +669,7 @@ function regrow() {
 const hold = async fn => { while (busy) await new Promise(r => setTimeout(r, 40)); busy = true; try { return await fn(); } finally { busy = false; dirty = true; } };
 function shot(w, h, samples) { return hold(async () => { if (!R) throw new Error('The picture is not back yet'); await R.tiles; if (small) { if (T) { T.free(); T = null; } R.rough(1.7); } R.light(false); reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => say(BUILD() + '… ' + Math.round(f * 100) + '%')); travel(0); const m = moment(S, w, h, 0, Math.min(16, samples)); try { return await R.still(w, h, m.st, m.c, time, samples, f => { if (f > 0 && w * h > 4e6) say('Rendering ' + Math.round(f * 100) + '%'); }, lensOf(S, time)); } finally { say(''); fit(); } }); }
 
-const TEMPO = { rooms: .62, library: .5, works: .55, paper: .6, nave: .6, disco: .55 };
+const TEMPO = { rooms: .62, library: .5, works: .55, paper: .6, nave: .6, disco: .55, funnel: .9, blocks: .8, bones: .6, forest: .6, canyon: .62, clouds: .75 };
 const NOROOM = 'This device ran out of room for the video. Try a smaller size.';
 /* how a video is drawn: the long side, looks per frame, frames a second. A phone starts further down the list, and further still
    after one that was too much. There every look waits for the last, so the card never has more to do than while you watch */
@@ -792,7 +813,7 @@ cv.addEventListener('pointermove', e => { const b = cv.getBoundingClientRect(); 
 hint.textContent = coarse ? 'Drag to turn · pinch to zoom · two fingers to move' : 'Drag to turn · scroll to zoom · right-drag to move'; hint.classList.add('on'); setTimeout(() => hint.classList.remove('on'), 6000);
 /* a photograph of this very picture, for the Darkroom (darkroom/). The card is its own until it is closed */
 async function openPhoto(w, h, look, step) {
-  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.22.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
+  if (photo) await photo.end(); const { Photo } = await import('./engine/photo.js?v=2.23.0'); let done; const over = new Promise(r => { done = r; }), ready = new Promise((ok, no) => { hold(async () => {
     try { await R.tiles; if (T) { T.free(); T = null; } reclad(true); giveBack(); if (away() && !city.b) await city.build(R, small, f => step(f * .5, 'Building the world')); travel(0); const q = { ...tripped(S, time), smear: 0, dive: false, doors: false, echo: 0, mono: false }; const p = new Photo(gl, R, (w, h) => moment(q, w, h, 0, 1), () => time, small); p.look = look; cv.width = w; cv.height = h; p.end = async () => { p.close(); photo = null; done(); await new Promise(r => setTimeout(r)); resize(); fit(); }; photo = p; fit(); await p.open(w, h, f => step(.5 + f * .5, 'Following the light')); ok(p); } catch (e) { if (photo) { try { photo.close(); } catch { /* it never opened */ } photo = null; } fit(); done(); no(e); return; }
     await over; }); }); return ready;
 }
