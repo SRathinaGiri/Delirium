@@ -2,9 +2,9 @@
    serpents that wind round everything, mouths full of teeth with feelers, strings of pearls, and terraces for a crowd.
    Each has its own stream of chance, so that a picture without them stays as it was.
    K: what grow() hands over (accrete.js) */
-import { rng, add, sub, mul, mad, dot, cross, norm, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.31.0';
-import { Z, zone } from './build.js?v=2.31.0';
-import { route } from './coils.js?v=2.31.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.32.0';
+import { Z, zone } from './build.js?v=2.32.0';
+import { route } from './coils.js?v=2.32.0';
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 
 /* ── serpents ── a closed way round the object, clear of everything, that a long body follows. Two may be twisted into a braid */
@@ -24,6 +24,49 @@ export function serpents(K, n) {
     for (let b = 0; b < (braid ? 2 : 1); b++) out.push({ P, N, L, at, r: braid ? r * .74 : r, off: braid ? r * .84 : 0, ph: b * Math.PI, twist: Math.max(2, Math.round(L / (r * 9))), long: long * (b ? .97 : 1), s0: s0 - b * .02, rate, id: k * 7 + b * 3 });
   }
   return out;
+}
+/* ── the city below ── in place of the base: a dish, and from its underside towers that hang head down, the longest in the middle, with globes and lanterns between them */
+export function hung(K) {
+  const { S, floor, B, put, kk } = K, R = rng(S.seed * 37 + 5), y = floor, z = [zone(Z.ORN, kk()), zone(Z.ORN, kk()), zone(Z.METAL, kk()), zone(Z.BAND, kk()), zone(Z.METAL, kk())], X = [1, 0, 0], W = [0, 0, 1], DN = [[1, 0, 0], [0, -1, 0], [0, 0, -1]];
+  B.lathe([[2.20, y - .20], [2.22, y - .06], [2.18, y], [2.0, y + .004]], 96, z[2], { tu: 72, tv: 1 }); B.lathe([[2.0, y + .004], [1.42, y + .004]], 96, z[0], { tu: 40, tv: 4 }); B.lathe([[1.42, y + .004], [0, y + .004]], 96, z[1], { tu: 18, tv: 4 }); B.lathe([[1.55, y - .72], [2.02, y - .42], [2.20, y - .20]], 96, z[3], { tu: 70, tv: 5 }); B.lathe([[0, y - .98], [.8, y - .94], [1.55, y - .72]], 64, z[1], { tu: 24, tv: 5 });
+  const at = d => y - (d < .8 ? .96 : d < 1.55 ? .94 - .22 * (d - .8) / .75 : .72 - .30 * (d - 1.55) / .47), T = [];
+  for (let i = 0; i < 900 && T.length < (S.lean ? 34 : 52); i++) { const n = T.length, r = n < 7 ? R.f(.28, .38) : n < 24 ? R.f(.17, .25) : R.f(.11, .15), a = R() * TAU, d = Math.sqrt(R()) * (2.02 - r) * (n < 1 ? 0 : 1); const x = Math.sin(a) * d, w = Math.cos(a) * d; if (T.some(t => Math.hypot(t[0] - x, t[1] - w) < (t[2] + r) * .86)) continue; T.push([x, w, r]);
+    const k = R.i(0, 2), tall = [7.0, 6.6, 6.7][k], L = (2.75 * Math.pow(1 - d / 2.25, .85) + .35) * R.f(.72, 1) * (n < 1 ? 1.12 : 1), a2 = R() * TAU, c = Math.cos(a2), s = Math.sin(a2); put('storey' + k, [x, at(d) + .05, w], [c, 0, s], [0, -1, 0], [s, 0, -c], [r, L / tall, r], { tile: r > .2 ? 1 : .5 }); }
+  /* what hangs between them */
+  const cord = zone(Z.METAL, kk()); for (let i = 0; i < 26; i++) { const a = (i + R.f(.1, .9)) / 26 * TAU, d = i % 2 ? 2.08 : R.f(1.2, 1.9), L = R.f(.3, 1.5) * (i % 2 ? .8 : 1.2), p = [Math.sin(a) * d, i % 2 ? y - .30 : at(d), Math.cos(a) * d], e = mad(p, UP, -L); B.tube([p, e], .005, 5, cord, { tu: 1 }); const g = i % 4, f = [Math.sin(a), 0, Math.cos(a)]; put(g === 0 ? 'globe' : g === 1 ? 'lantern' : g === 2 ? 'globe' : 'bauble', e, cross(UP, f), UP, f, g === 1 ? .07 : R.f(.07, .13), { house: g === 1 ? 3 : 0, tile: 1 }); }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, f = [Math.sin(a), 0, Math.cos(a)]; put(i % 2 ? 'medal' : 'port', [f[0] * 2.12, y - .32, f[2] * 2.12], cross([0, .8, 0], f), norm([f[0], -.62, f[2]]), norm(cross(cross([0, .8, 0], f), norm([f[0], -.62, f[2]]))), .105, { tile: 1 }); }
+}
+/* ── the whirlpool's own finery ── ropes that lie along the arms and roses all round the rim. The arms are those of swirl() in host.js */
+export function whirl(K) {
+  const { S, hf, put, frame, B, kk, lanes } = K, on = (R, a) => { const x = 1.20 * R * Math.cos(a), y = .22 + 1.28 * R * Math.sin(a), t = hf.march([x, y, 1.2], [0, 0, -1], 1.9, .004); return [x, y, t == null ? -.1 : 1.2 - t]; };
+  for (let k = 0; k < 10; k++) { const P = [], main = k % 2 === 0; for (let i = 0; i <= 70; i++) { const R = 1.0 * Math.pow(.235, i / 70); P.push(on(R, 1.5 * Math.log(R) + k / 10 * TAU)); } for (let j = 0; j < 3; j++) for (let i = 1; i < 70; i++) P[i] = [P[i][0], P[i][1], (P[i - 1][2] + 2 * P[i][2] + P[i + 1][2]) / 4];
+    if (main) { B.tube(P, u => .062 * (1 - .70 * u), 12, zone([Z.BAND, Z.SCROLL, Z.PLAIN, Z.BAND, Z.SCROLL][k / 2], kk() + k * 3), { caps: true, tu: k === 2 || k === 8 ? 1 : 2, stretch: k === 2 || k === 8 ? TAU : 1 }); const z = zone(Z.METAL, 5); for (const s of [1, -1]) B.tube(P.map((p, i) => { const T = norm(sub(P[Math.min(70, i + 1)], P[Math.max(0, i - 1)])), o = cross(T, [0, 0, 1]); return mad(p, o, s * .072 * (1 - .70 * i / 70)); }), u => .016 * (1 - .5 * u), 6, z, { tu: 1 }); }
+    else { let run = 9; for (let i = 2; i < 64; i++) { run += dist(P[i], P[i - 1]); const r = .052 * (1 - .66 * i / 70); if (run > r * 2.5) { run = 0; const n = hf.grad(P[i], .05); put(i % 9 === 4 ? 'medal' : 'ball', P[i], ...frame(n), i % 9 === 4 ? r * 1.7 : r * .82, { seed: S.seed + 300 + (i % 9 === 4 ? i : k), tile: 1 }); } } } }
+  const N = 22; for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), p0 = [1.36 * c, .22 + 1.44 * s, .9], t = hf.march(p0, [0, 0, -1], 1.4, .004); if (t == null || p0[1] < -1.05) continue; const p = mad(p0, [0, 0, -1], t), n = norm(add(hf.grad(p, .1), [0, 0, .8])), r = i % 2 ? .085 : .13; put(i % 2 ? 'medal' : i % 4 ? 'port' : 'sun', mad(p, n, -.012), ...frame(n), r, { tile: 1, seed: S.seed + 400 + i }); lanes.push([...mad(p, n, .06), r * .7]); }
+}
+/* ── sweeps ── a few great smooth arms that rise from the foot, lean round the object in one long curve and roll up at the end */
+export function sweeps(K, n) {
+  const { S, hf, floor, host, lanes, inLane, smoothMax, B, kk, put, frame } = K, R = rng(S.seed * 31 + 9), ways = [];
+  for (let k = 0; k < n; k++) {
+    const r0 = R.f(.125, .175) * (k ? 1 : 1.2), N = 70; let best = null;
+    for (let i = 0; i < 90; i++) {
+      const hand = R.ok(.5) ? 1 : -1, a0 = R() * TAU, span = R.f(1.6, 3.9), l0 = R.f(-.72, -.35), l1 = R.f(-.1, .95), wave = R.f(-.25, .25), D = [], rr = [];
+      for (let j = 0; j <= N; j++) { const t = j / N, a = a0 + hand * span * t, la = mix(l0, l1, t * t * (3 - 2 * t)) + wave * Math.sin(t * Math.PI), d = [Math.sin(a) * Math.cos(la), Math.sin(la), Math.cos(a) * Math.cos(la)]; D.push(d); const m = hf.march(mad([0, .05, 0], d, 2.6), mul(d, -1), 2.4, .02); rr.push(m == null ? .75 : 2.6 - m); }
+      const s = smoothMax(rr, 12, false), P = D.map((d, j) => mad([0, .05, 0], d, Math.min(2.05, Math.max(s[j], .75) + r0 * .92 + .02) - r0 * 2.6 * Math.max(0, 1 - j / 9) ** 2)), W = P.map((_, j) => r0 * (1.08 - .30 * j / N));
+      /* the roll at the end: a spiral of constant ratio in the plane of the surface */
+      let p = P[N], T = norm(sub(P[N], P[N - 2])); const o = norm(sub(p, [0, .05, 0])), nn = tangent(T, o), e2 = mul(cross(nn, T), (l1 > .45 ? 1 : R.ok(.5) ? 1 : -1) * hand), rho = W[N] * 3.3, end = TAU * 1.75; for (let a = 0; a < end; a += .16) { const q = Math.exp(-.155 * a); p = mad(add(p, mul(add(mul(T, Math.cos(a)), mul(e2, Math.sin(a))), rho * q * .16)), nn, rho * q * .035); P.push(p); W.push(W[N] * Math.exp(-.162 * a)); }
+      let bad = 0; P.forEach((p, j) => { if (p[1] < floor + W[j] * .6) bad += j < 6 ? .3 : 4; if (Math.hypot(p[0], p[2]) > 2.15) bad += 2; if (j > 9 && hf.sd(p) < W[j] * .35) bad += 1.5; if (j % 2) return; if (p[2] > .1) for (const b of host.bare) if (Math.hypot(p[0] - b[0], p[1] - b[1]) < b[3] * S.bare * .92 + W[j]) { bad += 14; break; } if (inLane(p, W[j] * .6)) bad += 1.4; for (const [X, V] of ways) for (let z = 0; z < X.length; z += 3) if (dist(X[z], p) < (V[z] + W[j]) * 1.02) { bad += 2.2; break; } });
+      bad = bad / P.length - P[P.length - 1][2] * .22 - span * .05; if (!best || bad < best.bad) best = { bad, P, W };
+    }
+    if (best.bad > 1.3) continue; const { P, W } = best, m = P.length; ways.push([P, W]);
+    P.forEach((p, j) => { if (j % 2 === 0) lanes.push([...p, W[j] * 1.1 + .015]); });
+    const kind = k % 3, z = zone(kind === 0 ? Z.SCROLL : kind === 1 ? Z.BAND : Z.PLAIN, kk() + 40); let L = 0; for (let j = 1; j < m; j++) L += dist(P[j], P[j - 1]);
+    B.tube(P, u => W[Math.min(m - 1, Math.round(u * (m - 1)))], 22, z, { caps: true, tu: kind ? 2 : 1, stretch: kind ? 1 : TAU });
+    /* a row of pearls on the outside of the curve, or gold hoops round the plain ones */
+    let run = 0; const sd = Math.floor(R() * 60000); for (let j = 3; j < m - 6; j++) { run += dist(P[j], P[j - 1]); const T = norm(sub(P[j + 1], P[j - 1])), o = tangent(T, sub(P[j], [0, .05, 0]));
+      if (kind === 2) { if (run > r0 * 2.2) { run = 0; B.tube(Array.from({ length: 20 }, (_, i) => mad(P[j], rotAbout(o, T, i / 20 * TAU), W[j] * 1.01)), W[j] * .13, 6, zone(Z.METAL, sd), { closed: true, tu: 1 }); } }
+      else if (run > W[j] * .62) { run = 0; put('pearl', mad(P[j], o, W[j] * 1.02), ...frame(o), W[j] * .24, { seed: sd + j % 2 }); } }
+  }
 }
 const ROWS = 170, RND = 18, HEAD = 22;
 /* bodies that glide along their ways. The scales belong to the body, so they travel with it */
