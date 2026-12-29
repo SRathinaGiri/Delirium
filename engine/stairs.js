@@ -5,11 +5,11 @@
    side the whole flight sinks, so that its end meets its beginning. As one walks, the place
    where it sinks walks too, and is always on the other side.
    The traveller moves over flat ground: the stairs underfoot are always at y = 0. */
-import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.30.0';
-import { Z, zone } from './build.js?v=2.30.0';
-import { FIG, RISE, RUN, TREAD } from './accrete.js?v=2.30.0';
-import { face } from './faces.js?v=2.30.0';
-import { ODDITIES } from './critters.js?v=2.30.0';
+import { add, mul, norm, cross, dot, mix, clamp, smooth } from './vec.js?v=2.31.0';
+import { Z, zone } from './build.js?v=2.31.0';
+import { FIG, RISE, RUN, TREAD } from './accrete.js?v=2.31.0';
+import { face } from './faces.js?v=2.31.0';
+import { ODDITIES } from './critters.js?v=2.31.0';
 const TAU = Math.PI * 2, UP = [0, 1, 0], X = [1, 0, 0], ZZ = [0, 0, 1], I3 = [X, UP, ZZ];
 export const SIDE = 2, HALF = .27, STEPS = 48, LIFT = STEPS * RISE, CLIMB = 4 * LIFT, APART = 9.6;
 const T0 = STEPS * RUN / 2, DEEP = .95, PAR = .127;
@@ -45,7 +45,7 @@ function stairParts(kit) {
     for (const v of [1, -1]) { const x = SIDE + v * (HALF - .012); for (let i = 1; i <= STEPS; i += 3) post(x, y(i), z(i), i % 12 === 1); const lip = v > 0 ? -SIDE - HALF + .012 : -SIDE + HALF - .012, F = [[x, PAR, lip]]; for (let i = 0; i <= STEPS; i += 2) F.push([x, y(i) + PAR, -T0 + i * RUN]); F.push([x, LIFT + PAR, v > 0 ? SIDE + HALF - .012 : SIDE - HALF + .012]); bar(F); }
     for (let i = 0; i < 7; i++) post(SIDE + HALF - .012 - i * .085, 0, -SIDE - HALF + .012, i % 3 === 0);
     /* people: two lanes up, one lane down, all of them for ever */
-    for (const [o, d, n] of [[.13, 1, 5], [0, 1, 3], [-.13, -1, 4]]) { const l = lane(o); for (let i = 0; i < n; i++) { const at = (i + .25 + .5 * R()) / n * l.n; q.round('stand', l, at, d); } }
+    for (const [o, d, n] of [[.13, 1, 5], [0, 1, 3], [-.13, -1, 4]]) { const l = lane(o), roll = o < 0 ? q.flight({ path: lane(-.15).path, loop: lane(-.15).n, hw: .2, r: .095 }) : null; for (let i = 0; i < n; i++) { const at = (i + .25 + .5 * R()) / n * l.n; q.round('stand', l, at, d); if (roll) q.on(roll); } }
     const g = q.done(true); g.eyeWide = ey; return g; };
   /* on the outer corner a pier, and on each of the four something else, so that one knows where one is */
   const pier = (seed, id) => { const q = kit(seed), { put, B } = q, ey = [], c = SIDE + HALF + .13, p = (x, h, zz) => [c + x, h, -c + zz], out = norm([1, 0, -1]), f = [out, UP, cross(out, UP)], D = [cross([0, -1, 0], out), out, [0, -1, 0]];

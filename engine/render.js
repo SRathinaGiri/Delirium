@@ -5,18 +5,19 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { SKIES } from './skies.js?v=2.30.0';
-import { CURLS } from './curls.js?v=2.30.0';
-import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.30.0';
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.30.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.30.0';
-import { rgb } from './palette.js?v=2.30.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.30.0';
-import { DANCERS } from './people.js?v=2.30.0';
-import { RED, CYAN } from './stereo.js?v=2.30.0';
-import { FLAME_V, FLAME_F, SPARKS, ROWS, flameMesh, firesIn, lampsIn, ringOf, beaconOn } from './flames.js?v=2.30.0';
-import { FIRE_V, FIRE_F, fires, firesOf, throat, WAY, ASIDE } from './fire.js?v=2.30.0';
-import { RIB_V, RIB_F, STRIPS, plan as ribbonPlan, lightsOf } from './ribbons.js?v=2.30.0';
+import { SKIES } from './skies.js?v=2.31.0';
+import { CURLS } from './curls.js?v=2.31.0';
+import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.31.0';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.31.0';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.31.0';
+import { rgb } from './palette.js?v=2.31.0';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.31.0';
+import { DANCERS } from './people.js?v=2.31.0';
+import { RED, CYAN } from './stereo.js?v=2.31.0';
+import { rollers, ROUND } from './rolling.js?v=2.31.0';
+import { FLAME_V, FLAME_F, SPARKS, ROWS, flameMesh, firesIn, lampsIn, ringOf, beaconOn } from './flames.js?v=2.31.0';
+import { FIRE_V, FIRE_F, fires, firesOf, throat, WAY, ASIDE } from './fire.js?v=2.31.0';
+import { RIB_V, RIB_F, STRIPS, plan as ribbonPlan, lightsOf } from './ribbons.js?v=2.31.0';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -188,7 +189,7 @@ void main(){
   int z=int(aZ), mode=z/65536, k=z%65536, fam=int(i3.y); uint sd=(uint(i3.x)+uTint*977u)*64u+uint(k);
   if(mode==6&&i4.w>3.5) vL=vec3(aN.x,aN.z,-aN.y);                            // the eye of an animal looks where the animal does
   Set q=pick(sd,fam); vC[0]=q.mid; vC[1]=q.deep; vC[2]=q.gold; vC[3]=q.ivory; vC[4]=q.a1; vC[5]=q.a2;
-  float r=h1(sd,11u); int m=int(r*32.); if(mode==4) m=BANDS[int(r*11.)]; if(mode==3) m=MEDS[int(r*17.)]; if(mode<5) m=frac(m,sd,mode==3?1:mode==4?2:0); if(mode==14||mode==17) m=k;
+  float r=h1(sd,11u); int m=int(r*32.); if(mode==4) m=BANDS[int(r*11.)]; if(mode==3) m=MEDS[int(r*17.)]; if(mode<5) m=frac(m,sd,mode==3?1:mode==4?2:0); if(mode==14||mode==17||mode==18) m=k;
   if(i4.w==0.&&i4.x==0.&&i3.w==0.) m|=256;                                   // stays where it is, so what is painted on it may belong to its place
   vK=ivec4(mode,m,int(sd&0x7fffffu),fam);
   float tl=max(.5,floor(i3.z*uTile*2.+.5)*.5); vU=mode==3?aU:aU*vec2(tl,tl);
@@ -200,7 +201,7 @@ in vec3 vW, vN, vL, vP, vQ, vB; in vec2 vU, vA; uniform float uBall; flat in flo
 uniform float uDimK; uniform vec4 uLamp; uniform float uLampX; uniform mat4 uSVP; uniform mat3 uVR; uniform vec3 uEye, uSun, uShade, uGlowC; uniform sampler2DShadow uShd;
 uniform sampler2D uPic; uniform vec4 uPicK; uniform vec4 uPort; uniform float uGrow, uLive, uLiveT; uniform int uOwn; uniform float uShB;
 uniform float uFlat, uSheen, uRelief, uPatch, uHostTile, uSoft, uKey, uFrost; uniform vec4 uGem;
-uniform vec4 uClip, uStreet, uDisco, uGl; uniform float uNave, uGa; uniform vec2 uAt; uniform float uNight, uSeaF, uMono, uBleed, uGate, uT2; uniform vec4 uWx, uForge; uniform vec3 uHot1, uHot2, uHot3; uniform vec2 uHalf; float snow=0., wet=0., pool=0.;
+uniform vec4 uClip, uStreet, uDisco, uGl; uniform float uNave, uGa; uniform vec2 uAt; uniform float uNight, uSeaF, uMono, uBleed, uGate, uT2; uniform vec4 uWx, uForge; uniform vec3 uHot1, uHot2, uHot3; uniform sampler2D uEnv; uniform vec2 uHalf; float snow=0., wet=0., pool=0.;
 ${LEAF}
 #ifdef FLOW
 ${CURLS}
@@ -281,6 +282,8 @@ void main(){
     uint wl=hsh(uint(int(floor(r.y*7.))+64)*97u+uint(int(floor(atan(r.z,r.x)*3.2))+64)); vec3 wc=uPal[5+int(h1(wl,1u)*6.)]*.55+spots(q+r*1.8-vec3(uAt.x,0.,uAt.y))*.35; col=mix(wc,tiles(p,r.y<0.?0.:1.)*1.05,(1.-smoothstep(1.9,2.3,rz))*smoothstep(.04,.2,abs(r.y))); col+=vec3(1.,.97,.9)*(pow(max(0.,dot(r,normalize(vec3(.6,.5,-.6)))),40.)+pow(max(0.,dot(r,normalize(vec3(-.7,-.3,.6)))),40.)); col=mix(uPal[0]*.3,col,mix(line,.8,clamp(fw*1.4-.3,0.,1.))); n=f; h=0.; bk=0.; pat=dot(col,vec3(.33)); ball=line; }
   else if(mode==13){ vec2 q=vW.xz+uAt, g=abs(fract(q/.34)-.5); float fw=max(fwidth(q.x),fwidth(q.y))/.34, e=max(g.x,g.y), in1=1.-smoothstep(.44-fw,.44+fw,e); lit=tiles(q,vW.y>uDisco.x?1.:0.)*mix(1.12,.72,smoothstep(.0,.44,e)); col=mix(uPal[0]*.5,lit,mix(in1,.8,clamp(fw*2.-.6,0.,1.))); lit=col; em=1.; h=0.; bk=0.; pat=dot(col,vec3(.33)); }
   else if(mode==17){ /* liquid iron: it runs, and a dark skin breaks up on it. Bars and doors only glow, and that slowly */ int hk=vK.y&255; bool run1=hk==0||hk==8, deep1=hk==1||hk==4||hk==5; vec3 q=run1?vec3(vU.x*3.4,vU.y*2.1-uT2*.34,uT2*.13):vec3(vL*3.+uT2*.10); float a=vn3(q), b=vn3(q*2.7+vec3(a*1.6,0.,3.)), k=smoothstep(.50,.74,a*.62+b*.48); col=mix(mix(uHot3,uHot2,.45),mix(uHot2,uHot1,.55),smoothstep(.30,.72,b)); col=mix(col,uHot1,smoothstep(.64,.84,b)*.8); col=mix(col,uHot3*.36,k*(run1?.85:.30)); if(deep1) col=mix(mix(uHot2,uHot3,.35)*(.75+.35*b),uHot3*.20,smoothstep(.10,hk==1?.92:.5,vL.y+a*.22)); lit=col; em=1.; h=0.; bk=0.; pat=.3+.4*b; }
+  else if(mode==18){ /* a ball that rolls: a mirror, plain or with a tint, or glass with ribbons of color in it. What it shows comes further down */ vec3 e=normalize(vL); h=0.; bk=0.; if((vK.y&255)==0){ vec3 q=c.mid/max(.3,max(c.mid.r,max(c.mid.g,c.mid.b))); col=id<.50?vec3(.97,.98,1.):id<.68?vec3(1.,.84,.52):mix(vec3(1.),q,.62); }
+    else { float w=vn3(e*2.6+id*9.)*2.2+e.y*2.6, a=atan(e.z,e.x)*2.+w*2., b=sin(a), f=sin(a*.5+1.3+w), fw=fwidth(b)+.02; col=mix(c.mid,c.deep,.35); col=mix(col,c.ivory,smoothstep(.42-fw,.42+fw,b)); col=mix(col,c.a1,smoothstep(.72-fw,.72+fw,b)); col=mix(col,c.a2,smoothstep(.55-fw,.55+fw,f)); } pat=dot(col,vec3(.33)); }
   else if(mode==14){ col=neon(vK.y&255); lit=col*1.25; em=1.; h=0.; bk=0.; }
   else if(mode==15){ /* paving that shines by itself: rows of stones, each a little different */ vec2 q=vU*vec2(1.,1.); float ro=floor(q.y); q.x+=.5*mod(ro,2.); vec2 e=abs(fract(q)-.5); float fw=max(fwidth(vU.x),fwidth(vU.y)), jt=smoothstep(.40-fw,.47+fw*.5,max(e.x,e.y)); uint s=hsh(uint(int(floor(q.x))+4096)+hsh(uint(int(ro)+4096))); col=mix(uPal[11],mix(uGlowC,uPal[17],.35),.25+.55*h1(s,1u)); col=mix(col,col*mix(uPal[13],uPal[1],.35),jt*(1.-smoothstep(.3,.9,fw))*.8); h=1.-jt; bk=.003; em=.55; lit=col*1.1; pat=.3+.4*(1.-jt); }
   else if(mode==16){
@@ -364,14 +367,17 @@ ${LIES}  float gem=0., rim=0., rim2=0.; vec3 gn1=n, gn2=n, tint=vec3(1.), qg=vec
   if(uForge.w>0.){ vec3 w=vec3(vW.x+uAt.x,vW.y,vW.z+uAt.y); vec2 d=vec2(uForge.z-w.x,-.55-w.y); float r=length(d), g=(.22+.78*max(0.,dot(n.xy,d/max(r,.05))))/(.75+2.4*r*r)*.8; float z0=floor(w.z/uForge.x)*uForge.x; for(int s=-1;s<2;s+=2){ vec3 l=vec3(float(s)*uForge.y,-.02,z0+uForge.x*.5)-w; float e=length(l), k=float(s)*3.+floor(w.z/uForge.x)*1.7; g+=(.18+.82*max(0.,dot(n,l/max(e,.05))))/(.55+1.1*e*e)*(1.-smoothstep(uForge.x*.32,uForge.x*.5,abs(l.z)))*(.90+.10*sin(uT2*2.1+k)); } L=L*.86+mix(uHot1,uHot2,.78)*g*1.05*uForge.w; }
   L*=uDimK; float sh1=max(uNight,uGa*.9); vec3 o=col*L; o=mix(o,lit*(.75+.35*clamp(dot(n,V),0.,1.)),em*sh1); if(mode==15) o=mix(o,col*1.08,.5*(1.-uNight*.4)); float top=max(o.r,max(o.g,o.b)); if(top>1.) o=mix(o/top,vec3(1.),.35*(1.-1./top));   // keep the hue when it is bright
   if(mode==11) o=col*mix(1.18,.80,uNight); if(mode==12) o=col; if(mode==13||mode==14||mode==17) o=min(lit,1.2);
+  if(mode==18){ /* the picture as it is without the balls, folded together: ahead in the middle of its half, behind too, the sides at the rim. Where there is only sky, lights */
+    vec3 r=reflect(-V,n), rv=uVR*curled(r); vec2 u=.5+.49*rv.xy/(1.+abs(rv.z)); vec2 ts=vec2(textureSize(uEnv,0)); float lod=clamp(log2(max(length(dFdx(u*ts)),length(dFdy(u*ts)))),0.,6.); vec3 e=textureLod(uEnv,u,lod).rgb, sk=studio(r)*mix(.75,.45,uNight)+uPal[5]*.10; e=mix(sk,e,smoothstep(.0,.035,max(e.r,max(e.g,e.b))));
+    float fr=pow(1.-clamp(dot(n,V),0.,1.),4.), low=mix(.50,1.,smoothstep(-.95,-.10,n.y)), sp=pow(clamp(dot(r,uSun),0.,1.),90.)*sh; bool gl1=(vK.y&255)==1; e=pow(e,vec3(.92))*1.12*low; { /* a lamp or two of its own, whatever there is to mirror */ float a=atan(r.x,r.z); e+=vec3(.95,.98,1.)*(smoothstep(.86,.96,sin(a*2.+.7+r.y*1.3))*smoothstep(.02,.45,r.y)*(1.-smoothstep(.80,.92,r.y))*.55+smoothstep(.93,.97,r.y)*.35)*mix(1.,.5,uNight); } o=gl1?mix(col*L*1.02,e,.10+.75*fr)+vec3(1.,.98,.94)*(sp*1.4+.30*smoothstep(.93,.97,dot(r,normalize(uSun+vec3(-.5,.5,.2))))):e*mix(col,vec3(1.),fr*.7)+vec3(1.,.98,.94)*sp*1.6; o=min(o,1.2); pat=dot(o,vec3(.33)); }
   vec3 H=normalize(uSun+V); float nv=clamp(dot(n,V),0.,1.);
-  o+=(met*.55+.10)*uSheen*pow(clamp(dot(n,H),0.,1.),met>.5?26.:60.)*sh*vec3(1.,.93,.78)*(1.-snow); o+=wet*(1.-pool)*pow(1.-nv,3.)*.20*vec3(.72,.80,.92)*(1.-.5*uNight);
+  if(mode!=18) o+=(met*.55+.10)*uSheen*pow(clamp(dot(n,H),0.,1.),met>.5?26.:60.)*sh*vec3(1.,.93,.78)*(1.-snow); o+=wet*(1.-pool)*pow(1.-nv,3.)*.20*vec3(.72,.80,.92)*(1.-.5*uNight);
   o+=uGlowC*pow(1.-nv,3.)*.22*uSheen*(.4+.6*sky);
   if(gem>0.){
     vec3 R=reflect(-V,gn1); float f=.05+.95*pow(1.-clamp(dot(gn1,V),0.,1.),4.); vec3 bend=sin(qg.yzx*1.7+qg)*.22, T0=refract(-V,gn1,.66), B0=reflect(T0,gn2)+bend; vec3 a1=studio(normalize(B0)), a2=studio(normalize(B0+gn2*.16)), thru=vec3(a1.r,mix(a1.g,a2.g,.5),a2.b); R=normalize(R+bend*.5); float shade1=mix(.55,1.,sh)*(.55+.45*clamp(dot(gn1,uSun)*.5+.6,0.,1.))*mix(1.,.62,uNight);
     vec3 z=thru*tint*1.25+col*L*mix(.03,.62,uGem.w)+tint*.03; z=mix(z,studio(R)*1.15,clamp(f+.10,0.,1.)); z*=shade1; z+=rim*mix(vec3(1.),tint,.35)*.55*shade1+vec3(1.,.98,.95)*pow(clamp(dot(gn1,H),0.,1.),70.)*sh*2.; z+=rim2*tint*.20*shade1; z+=uGlowC*uGa*.35*(1.-f);
     float m1=max(z.r,max(z.g,z.b)); if(m1>1.) z=mix(z/m1,vec3(1.),.5*(1.-1./m1)); o=mix(o,z,gem*(1.-em)); }
-  float al=em*sh1; if(mode==12) al=.30*pat; if(mode==13) al*=.22; if(mode==14) al*=.8; if(mode==17) al*=.55;
+  float al=em*sh1; if(mode==12) al=.30*pat; if(mode==13) al*=.22; if(mode==14) al*=.8; if(mode==18) al=0.; if(mode==17) al*=.55;
   if(uMono>0.){
     /* for the pen: the ornament as black and white, times the light. Two kinds of piece: black on white, and white on black */
     float k=dot(col,vec3(.3,.59,.11)), a=pat<0.?(mode==2||mode==10?1.:mode==1?smoothstep(.0,.02,fract(id*5.)-.4):smoothstep(.16,.30,k)):fract(id*9.7)<.62?1.-smoothstep(.34,.52,pat)*.96:smoothstep(.34,.52,pat); if(vK.w==1) a=smoothstep(.10,.24,pat); if(mode==16) a=smoothstep(.10,.66,pat*(1.-.45*uPicK.x*(1.-smoothstep(.1,.5,h)))); if(mode==5) a=0.; if(mode==7) a=smoothstep(.28,.44,pat);
@@ -675,6 +681,15 @@ export function createRenderer(gl, lean) {
     const key = t + '|' + share; if (!g.actors || key === W.posed) return; W.posed = key;
     for (const name of g.pose(t, share)) { gl.bindBuffer(gl.ARRAY_BUFFER, W.draws.find(d => d.name === name).k); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.parts.find(q => q.name === name).data); }
   }
+  /* balls that roll: a list of their own, made when somebody asks for it, and where they are now */
+  function roll(W, t, amt) {
+    const g = W.g, a = g.flights && g.flights.length ? Math.round((amt || 0) * 20) / 20 : 0; if (!g.runs && !a && !W.balls) return; let b = W.balls;
+    if (!b || b.amt !== a) { if (b) b.free(); const q = rollers(g, a); b = W.balls = { amt: a, q, at: null, d: q ? q.sets.map(s => Object.assign(vao(lib[s.name], s.data), { kind: 'part', name: s.name, folk: 0, sizes: null, less: lib[s.name].less, flesh: s.most })) : [] }; W.draws.push(...b.d); const f = W.free0 ||= W.free; b.free = () => { W.draws = W.draws.filter(d => !b.d.includes(d)); b.d.forEach(d => { gl.deleteVertexArray(d.v); gl.deleteBuffer(d.k); }); }; W.free = () => { W.balls.free(); f(); }; W.posed = ''; }
+    if (b.q && b.at !== t) { b.at = t; b.q.write(t); b.q.sets.forEach((s, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b.d[i].k); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.data); }); }
+  }
+  /* the picture before the balls are in it, for them to mirror: always small, with smaller copies */
+  let env = null, envIs = ''; function reflectNow(T) { const h = lean ? 320 : 560, w = Math.max(16, Math.round(h * T.w / T.h)); if (!env || env.w !== w || env.h !== h) { if (env) { gl.deleteTexture(env.t); gl.deleteFramebuffer(env.f); } gl.activeTexture(gl.TEXTURE3); const t = tex(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); env = { w, h, t, f: fbo([t]) }; }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.fg); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, env.f); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, env.t); gl.generateMipmap(gl.TEXTURE_2D); }
   /* eyes turn to `to` (in the object's own space), as far as their sockets let them, and blink */
   function gaze(W, to, amt, t, shy) {
     const e = W.eyes; if (!e) return; const key = [amt, t, ...(to || [])].map(v => +(+v).toFixed(3)).join(); if (key === W.eyeKey) return; W.eyeKey = key; const D = e.data, Q = e.rest;
@@ -689,10 +704,10 @@ export function createRenderer(gl, lean) {
   /* px: how many pixels one unit covers at distance 1. near: distance to the eye */
   let light = false, plain1 = lean ? 1.7 : 1;            // how soon the plainer copies step in: a phone's pixels are small
   const LIVELY = new Set(['stand', 'walk', 'climb', 'point', 'fever', 'cheer', 'groove']);
-  const drawItem = (P, it, px, shadow, small, only) => {
+  let hold = false; const drawItem = (P, it, px, shadow, small, only) => {
     const L = it.scale || 1, D = it.dist ? lean ? Math.max((it.close || 1.1) * L, it.dist) : it.dist : it.lod || 0, thin = it.even || it.lod ? 0 : D, see = it.see == null ? it.dist || 0 : it.see;          // even: no thinner with distance than its size on the picture asks for
     for (const d of it.W.draws) {
-      if (only && !only(d)) continue; if (see > (d.max || 1e9) * L || d.min && see < d.min * L) continue; let n = d.count;
+      if (hold && !shadow && !sink && ROUND.has(d.name)) continue; if (only && !only(d)) continue; if (see > (d.max || 1e9) * L || d.min && see < d.min * L) continue; let n = d.count;
       if (it.hide && d.kind !== 'host') continue;
       if (D > 0) { const lim = small * (lean && it.dist ? plain1 * plain1 / 2.9 : 1) * (shadow ? 2 : 1 + thin / 9) * D / px / L; if (d.sizes) { if (d.sizes[0] < lim * (shadow ? 2 : 1 + thin / 12)) continue; let a = 0, b = n; while (a < b) { const m = a + b >> 1; d.sizes[m] >= lim ? a = m + 1 : b = m; } n = a; } else if (d.kind === 'part' && d.flesh < lim) continue; }
       if (!n) continue; let m = d.n, J = d.i; if (d.less) { const s = D <= 0 ? 1e9 : (d.sizes ? d.sizes[lean && n < 24 ? 0 : Math.min(n - 1, n >> 3)] : d.flesh) * L * px / D * 2; let I = d.i; for (const q of d.less) if (s / q.c < (it.rough || 1) * (shadow ? 7 : d.sizes ? 2.1 * plain1 * (lean && it.dist ? 1.3 : 1) : lean ? 3.6 : 3)) { I = q.i; m = q.n; } J = I; if (!sink) gl.bindVertexArray(d.v); if (!sink) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, I); }
@@ -704,7 +719,7 @@ export function createRenderer(gl, lean) {
   const dice = (a, b) => { let h = Math.imul(a + 71, 374761393) ^ Math.imul(b + 29, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
   function roomy(W) {
     const g = W.g, F = g.field, L = []; for (const q of g.parts) { if (!DANCERS[q.name.split('.')[0]]) continue; const D = q.data; for (let i = 0; i < q.n; i++) {
-      const o = i * 20, up = [D[o + 1], D[o + 5], D[o + 9]], size = Math.hypot(...up), p = [D[o + 3], D[o + 7], D[o + 11]]; if (up[1] < size * .985 || D[o + 15] || D[o + 19] === 1 || p[1] < -1.52) continue; const free = (y, r) => Math.hypot(p[0], p[2]) > 2.45 || p[1] + y > 2.3 || F.sd([p[0], p[1] + y, p[2]]) > r;
+      const o = i * 20, up = [D[o + 1], D[o + 5], D[o + 9]], size = Math.hypot(...up) || 9, p = [D[o + 3], D[o + 7], D[o + 11]]; if (up[1] < size * .985 || D[o + 15] || D[o + 19] === 1 || p[1] < -1.52) continue; const free = (y, r) => Math.hypot(p[0], p[2]) > 2.45 || p[1] + y > 2.3 || F.sd([p[0], p[1] + y, p[2]]) > r;
       for (const h of [3.0, 2.5, 2.1, 1.7, 1.4, 1.1]) { let ok = true; for (let k = .15; k < 1.1 && ok; k += .1) ok = free(h * k, h * (k < .35 ? .09 : .14)); if (ok) { L.push({ name: q.name, i, h, y: p[1], x: p[0], z: p[2], size }); break; } } } }
     /* on the stand they stay inside the picture and do not hide the form; over a city the roofs come first */
     const rank = f => L.map(q => ({ ...q, ...f(q) })).filter(q => q.h > q.size * 4).sort((a, b) => b.w - a.w).slice(0, 7); return { stand: rank(q => { const h = Math.min(q.h, 1.75 - q.y, 2.3); return { h, w: h + .45 * Math.abs(q.x) + 1.6 * Math.min(0, q.z + .1) - (Math.abs(q.x) < .9 && q.z > .5 ? 1.2 : 0) }; }), city: rank(q => ({ w: q.y + q.h })) };
@@ -729,7 +744,10 @@ export function createRenderer(gl, lean) {
     const nj = win.j == null ? n : win.j;                              // which of the small shifts this frame gets
     if (S.pal !== pal) { pal = S.pal; palF = new Float32Array(pal.cols.flatMap(rgb)); }
     const scene = cam.scene || { items: [{ W: solo, M: EYE }] }, items = scene.items, bend = scene.bend || [0, 0], hl = scene.hall, city = !!scene.far, morph = scene.morph || 0, grown = scene.grown == null ? 1 : scene.grown;
-    const seen = new Set(); for (const it of items) if (!seen.has(it.W)) { seen.add(it.W); if (!it.dist || it.dist < 22) people(it.W, time, S.movers, S.coilMove); }
+    const seen = new Set(); for (const it of items) if (!seen.has(it.W)) { seen.add(it.W); if (!it.dist || it.dist < 22) { roll(it.W, time, S.balls); people(it.W, time, S.movers, S.coilMove); } }
+    const rolls = !win.empty && [...seen].some(W => W.balls && W.balls.d.length);
+    /* one tile of a big picture sees only a part of it, but the balls mirror all: so that is drawn once, small */
+    if (rolls && !win.mirror && !win.alt && (T.w < win.W || T.h < win.H)) { const k = [time, ...cam.eye, ...cam.at, win.W, win.H, S.balls, items.length].join(); if (k !== envIs) { const h = lean ? 320 : 560, E = targets(Math.max(16, Math.round(h * win.W / win.H)), h); frame(E, 0, S, cam, time, { W: E.w, H: h, x: 0, y: 0, mirror: true, anew: true }); E.free(); envIs = k; } } else if (rolls) envIs = '';
     if (cam.look !== undefined) for (const W of seen) { const it = items.filter(q => q.W === W).reduce((a, b) => (b.dist || 0) < (a.dist || 0) ? b : a); if ((it.dist || 0) < 20) gaze(W, it.inv ? it.inv(cam.look || cam.eye) : cam.look || cam.eye, cam.look === null ? 0 : S.gaze == null ? 0 : S.gaze, S.gaze > 0 && cam.look !== null ? time : 0, cam.shy); }
     /* the light within: where it is, how far it reaches, how strong the world itself has it */
     const flame = S.fire > 0 && S.host === 'dragon' && S.place === 'stand' && !S.morph && !S.dive && !S.nest ? S.fire : 0;
@@ -766,7 +784,8 @@ export function createRenderer(gl, lean) {
     /* scene */ ready(S); const pS = flowing(S) && pSF || pS0, pF = highSky(S) && pFS || pF0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fg); gl.viewport(0, 0, T.w, T.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(pS.p); common(pS); bind(pS, 'uAtl', 0, atl, true); bind(pS, 'uShd', 1, sT);
     gl.uniformMatrix4fv(pS.u.uVP, false, VP); gl.uniformMatrix4fv(pS.u.uSVP, false, shVP); gl.uniformMatrix3fv(pS.u.uVR, false, new Float32Array([X[0], Y[0], -f[0], X[1], Y[1], -f[1], X[2], Y[2], -f[2]])); gl.uniform1i(pS.u.uPass, 1); uni(pS, { uSmear: [1 - (win.y + T.h / 2) / H, -.5 * T.h / H, smear] }); if (smear) gl.uniformMatrix4fv(pS.u.uPast, false, past);
-    surface(pS); if (!win.empty) each(pS, items, least);
+    bind(pS, 'uEnv', 3, env ? env.t : pict); surface(pS); hold = rolls; if (!win.empty) each(pS, items, least); hold = false;
+    if (rolls) { if (win.mirror || T.w >= W && T.h >= H) reflectNow(T); if (win.mirror) return; gl.bindFramebuffer(gl.FRAMEBUFFER, T.fg); gl.viewport(0, 0, T.w, T.h); bind(pS, 'uAtl', 0, atl, true); bind(pS, 'uShd', 1, sT); bind(pS, 'uEnv', 3, env.t); each(pS, items.filter(q => q.W.balls && q.W.balls.d.length), least, d => ROUND.has(d.name)); }
     if ((night || ga) && !S.mono) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.generateMipmap(gl.TEXTURE_2D); T.mip = true; } else if (T.mip) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); T.mip = false; }
     /* shadows that live: a mask for the finish */
     if (S.shades > 0) {
