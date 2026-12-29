@@ -1,6 +1,41 @@
-# Delirium
+# Delirium, a grateful fork
 
-**[Open Delirium](https://snicker02.github.io/Delirium/)**
+[![Thank you, Brad. Delirium is Brad Stefanov's creation. This is a grateful fork, with two small extras.](flyers/thanks.jpg)](https://snicker02.github.io/Delirium/)
+
+<p>
+  <img src="flyers/three.jpg" width="49%" alt="See it in real 3D: the Fire foundry, drawn for red and cyan glasses">
+  <img src="flyers/metal.jpg" width="49%" alt="Made of metal and glass: a cut glass face in metal machinery, and one made of metal and glass pieces">
+</p>
+
+**[Open the original Delirium](https://snicker02.github.io/Delirium/)** · **[Open this fork](https://srathinagiri.github.io/Delirium/)** · [Brad's repository](https://github.com/snicker02/Delirium) · [License](LICENSE)
+
+## Thank you, Brad
+
+Delirium was created by **Brad Stefanov** ([snicker02](https://github.com/snicker02)). The forms, the machinery, the worlds, the ornament and the Darkroom are Brad's work, shared freely for everybody to enjoy and build on.
+
+Thank you as well for welcoming ideas from outside so warmly, for improving them, and for the generous credit. If you like what you see here, please visit the original and give it a star. New things appear there first.
+
+## What is different here
+
+This fork follows the original, and has two small extras on top of version 2.33.1:
+
+| | Original | This fork |
+|---|---|---|
+| **3D button** | In the **3D** tab of **Looks**. The bar on the picture stays short | Also on the bar, one click away |
+| **Your 3D view** | Starts flat each time | Comes back the way you left it, in the same browser |
+
+Two ideas that began in this fork are now part of the original, so you find them in both:
+
+- **3D and VR**, since 2.25.0 ([#28](https://github.com/snicker02/Delirium/pull/28)). VR is experimental and has not been tried on a real headset yet.
+- **Metal and glass**, and choosing the **artwork behind it**, since 2.33.0 ([#38](https://github.com/snicker02/Delirium/pull/38)).
+
+They were made by [SRathinaGiri](https://github.com/SRathinaGiri) with help from Claude AI.
+
+---
+
+## About Delirium
+
+*From here on this is Brad's own README, with small changes where this fork differs.*
 
 ![Delirium City](thumbs/delirium-city.jpg) ![Into the eye](thumbs/into-the-eye.jpg)
 
@@ -166,4 +201,6 @@ Tests: `node tools/mattertest.mjs looks|worlds|app`, `node tools/stereotest.mjs 
 
 ## License
 
-MIT, Brad Stefanov
+Delirium is free software under the [MIT License](LICENSE), copyright Brad Stefanov (snicker02). The changes made in this fork are shared under the same license.
+
+In short: you may use, change and share it, also commercially, as long as the copyright and license text stay with it. It comes without any warranty. The [full text](LICENSE) is what counts.
