@@ -39,7 +39,7 @@ export const surfaceOf = FS => put(FS, [
     if(st==1){ vec3 F=metalOf(id,trim?2:mode,col,h); F+=(1.-F)*f5*.7; o=mix(F*(E*lv+L*.26+hot),lit,on); oM=vec4(clamp(F,0.,1.),.25); }
     else if(st>2){ float F=(.05+(st==4?.35:.95)*f5)*(.4+.6*uMat.z); if(st==3&&mode!=10) o=mix(mix(own,col,uMat.y)*L,lit,on); o=mix(o,E*lv,F)+hot*.6; oM=vec4(vec3(F),.25); }
     else { /* glass: what is behind it, moved aside by the way it is turned, and stained; the thicker it looks, the deeper */
-      vec3 T=pow(mix(mix(vec3(.93,.97,.97),own*1.1+.06,uOne.w>.5?.62:.55),clamp(mix(vec3(dot(col,vec3(.33))),col,1.35)*1.25+.12,0.,1.),uMat.y),vec3(.40+1.1*(1.-nv))), m=normalize(uVR*curled(n)); float F=(.05+.75*f5)*(.45+.55*uMat.z), z=1./gl_FragCoord.w; ivec2 top=textureSize(uBeh,0)-1, q0=ivec2(gl_FragCoord.xy), q1=clamp(ivec2(gl_FragCoord.xy-m.xy*.16*uMatPx/z),ivec2(0),top); if(texelFetch(uBehD,q1,0).r<gl_FragCoord.z) q1=q0;
+      vec3 T=pow(mix(mix(vec3(.93,.97,.97),own*1.1+.06,uOne.w>.5?.62:.55),clamp(mix(vec3(dot(col,vec3(.33))),col,1.35)*1.25+.12,0.,1.),uMat.y),vec3(.40+1.1*(1.-nv))), m=normalize(uVR*curled(n)); float F=(.05+.75*f5)*(.45+.55*uMat.z), z=1./gl_FragCoord.w; ivec2 top=textureSize(uBeh,0)-1, q0=ivec2(gl_FragCoord.xy), q1=clamp(ivec2(gl_FragCoord.xy-m.xy*.16*uMatPx/max(z,4.)*smoothstep(.3,3.,z)),ivec2(0),top); if(texelFetch(uBehD,q1,0).r<gl_FragCoord.z) q1=q0;
       bool open=texelFetch(uBehD,q1,0).r>=1.; o=E*F*lv+hot+mix(own,col,uMat.y)*L*(.06+.12*uMat.y); T*=1.-F; if(!open) o+=min(texelFetch(uBeh,q1,0).rgb*1.15+.01,1.05)*T; o=mix(o,lit,on*.6); oM=vec4(T,open?1.:.6); }
     float t1=max(o.r,max(o.g,o.b)); if(t1>1.) o=mix(o/t1,vec3(1.),.5*(1.-1./t1));
   }

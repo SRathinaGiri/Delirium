@@ -3,17 +3,17 @@
    then parts from large to small, each finding the surface as it stands at that
    moment, host or machine. That is what makes the result an accretion and not
    a scatter: rivets sit on housings that sit on ribs that sit on the head. */
-import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.31.0';
-import { Builder, Z, zone } from './build.js?v=2.31.0';
-import { outline } from './host.js?v=2.31.0';
-import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.31.0';
-import { FRACTALS, SPIRALS } from './fractals.js?v=2.31.0';
-import { somebody, feet } from './people.js?v=2.31.0';
-import { SHROOMS, PLANTS } from './flora.js?v=2.31.0';
-import { strokes } from './words.js?v=2.31.0';
-import { settle } from './settle.js?v=2.31.0';
-import { serpents, serpentSkin, together, mouths, pearls, terraces, crowd } from './growths.js?v=2.31.0';
-import { route, fixed, coilSkin } from './coils.js?v=2.31.0';
+import { rng, add, sub, mul, mad, dot, cross, norm, len, dist, lerp3, perp, tangent, rotAbout, clamp, mix } from './vec.js?v=2.33.1';
+import { Builder, Z, zone } from './build.js?v=2.33.1';
+import { outline } from './host.js?v=2.33.1';
+import { CRITTERS, WALKERS, CLIMBERS, SPINS, instead } from './critters.js?v=2.33.1';
+import { FRACTALS, SPIRALS } from './fractals.js?v=2.33.1';
+import { somebody, feet } from './people.js?v=2.33.1';
+import { SHROOMS, PLANTS } from './flora.js?v=2.33.1';
+import { strokes } from './words.js?v=2.33.1';
+import { settle } from './settle.js?v=2.33.1';
+import { serpents, serpentSkin, sweeps, hung, whirl, together, mouths, pearls, terraces, crowd } from './growths.js?v=2.33.1';
+import { route, fixed, coilSkin } from './coils.js?v=2.33.1';
 
 const TAU = Math.PI * 2, UP = [0, 1, 0];
 export const FIG = .205, RISE = .052, RUN = .072, TREAD = .011;      // TREAD: how far the plate of a step stands above its line
@@ -63,7 +63,10 @@ export function poser(parts, actors) {
   };
 }
 
+/* fewer things, larger and calmer, and great smooth arms between them */
+const bolder = S => { const b = S.bold, less = (v, k) => (v || 0) * (1 - k * b); return { ...S, density: less(S.density, .72), greeble: less(S.greeble, .92), pipes: less(S.pipes, .72), chains: less(S.chains, .92), gears: less(S.gears, .25), gizmos: less(S.gizmos, .4), critters: less(S.critters, .5), eyes: Math.round(less(S.eyes, .7)), skulls: Math.round(less(S.skulls, .6)), ribs: Math.round(less(S.ribs, .5)), rings: Math.round(less(S.rings, .5)), stairs: Math.ceil(less(S.stairs, .5)), escher: less(S.escher, .7), size: S.size * (1 + .55 * b), bare: S.bare * (1 + .22 * b), coils: S.coils + Math.round(2 * b), coilSize: S.coilSize * (1 + .35 * b) }; };
 export function grow(host, S) {
+  if (S.bold > 0) S = bolder(S); if (S.under) S = { ...S, plinth: true, base: '0' };
   const R = rng(S.seed), hf = host.field, G = (host.shell || hf).copy(), floor = host.floor;
   const inst = new Map(), B = new Builder(), rings = [];
   let kz = 1, last = null; const kk = () => (kz = kz % 60000 + 1);
@@ -116,7 +119,7 @@ export function grow(host, S) {
   const seat = (p, n, r) => mad(p, n, -Math.min(sag(p, n, r * .85), r * .55));
 
   /* ── the base ── */
-  if (S.plinth) {
+  if (S.under) hung({ S, floor, B, put, kk }); else if (S.plinth) {
     const y = floor, b = [zone(Z.ORN, kk()), zone(Z.ORN, kk()), zone(Z.METAL, kk()), zone(Z.BAND, kk()), zone(Z.ORN, kk()), zone(Z.PLAIN, kk())];
     const L = (prof, z, tu, tv) => B.lathe(prof, 120, z, { tu, tv }), v0 = B.mark();
     L([[2.20, y - .30], [2.20, y - .17]], b[4], 100, 7.6); L([[2.20, y - .17], [2.22, y - .16], [2.22, y - .14], [2.18, y - .135]], b[2], 72, 1);
@@ -195,7 +198,7 @@ export function grow(host, S) {
   const F = [[-1.02, 1, 0, .98, .34], [-1.5, -1, 0, .95, .27], [1.9, 1, .30, 1.0, .24], [2.6, -1, .30, .95, .22], [.7, -1, 0, .32, .24]], topY = host.top || 1.45;
   for (let i = 0; i < Math.min(F.length, S.stairs); i++) { const f = F[i], j = i ? R.f(-.35, .35) : R.f(-.12, .12); flight(f[0] + j, f[1], mix(floor, topY, f[2]) + .01, mix(floor, topY, f[3]), f[4] * S.stairW, .012); }
   /* more flights, for which a side of the object is up */
-  const ways = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 0, 1]], more = Math.round(E * 6);
+  const ways = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 0, 1]], more = host.slim ? 0 : Math.round(E * 6);
   for (let i = 0; i < more; i++) { const up = ways[i], t = hf.march(mul(up, 2.65), mul(up, -1), 2.6), e = t == null ? .8 : 2.65 - t, lo = i < 3 ? .08 : -.25; flight(R() * TAU, R.ok(.5) ? 1 : -1, up[2] ? -.7 : e * lo, Math.max(e * .98, .5), R.f(.20, .26) * S.stairW, .012, standing(up)); }
   stampBase();
 
@@ -218,19 +221,20 @@ export function grow(host, S) {
     arches.push({ P, out, side, w, h }); return out;
   };
   const cy = .12, zf = (host.bare[0] ? host.bare[0][2] * .22 : 0) - .02;
-  if (S.ribs > 0) {
+  if (host.whirl) whirl({ S, hf, put, frame, B, kk, lanes });
+  if (S.ribs > 0 && !host.slim) {
     const c = [0, cy, zf], sd = [0, 0, 1], P = loop(c, [1, 0, 0], UP, -.55, Math.PI + .5, .07); rib(P, sd, .125, .042, { c });
     /* the outer hoop and the lattice that ties it on: a girder */
-    const Q = host.calm ? null : loop(c, [1, 0, 0], UP, .12, Math.PI - .05, .33); if (P && Q) { rib(Q, sd, .07, .028, { c });
+    const Q = host.calm || S.bold > .3 ? null : loop(c, [1, 0, 0], UP, .12, Math.PI - .05, .33); if (P && Q) { rib(Q, sd, .07, .028, { c });
     if (two) { const o = arches[arches.length - 1].out; Q.forEach((q, i) => lanes.push([...mad(q, o[i], .17), .12])); }     // people walk along the top of it
     const s0 = Math.floor(R() * 50000), m = Math.round(Q.length / 3.2);
     const near = q => P.reduce((b, p) => dist(p, q) < dist(b, q) ? p : b);
     for (let i = 0; i < m; i++) { const a = Q[Math.round(i / m * (Q.length - 1))], b = Q[Math.round((i + 1) / m * (Q.length - 1))]; for (const z of [.05, -.05]) { const A = add(a, [0, 0, z]), N1 = near(b), n0 = near(a); rod(A, add(n0, [0, 0, z * 1.6]), .011, { seed: s0 }); rod(A, add(N1, [0, 0, z * 1.6]), .008, { seed: s0 + 1, metal: 1 }); } } }
   }
   if (S.ribs > 1 && !host.clear) { const b = host.bare[0], y = b ? clamp(b[1] - b[3] * S.bare * .95 - .10, -1.28, -.6) : -.72, c = [0, y, 0], v = norm([0, .10, 1]), side = norm(cross(v, [1, 0, 0])); rib(loop(c, [1, 0, 0], v, 0, TAU, .06, true), side, .075, .036, { c, closed: true }); }
-  if (S.ribs > 2 && !host.clear) { const c = [0, cy, 0]; rib(loop(c, [0, 0, -1], UP, -.75, 1.62, .07), [1, 0, 0], .10, .04, { c }); }
-  if (S.ribs > 3 && !host.clear) { const c = [0, .1, -.1], u = norm([1, .55, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .07), norm(cross(u, v)), .06, .032, { c }); }
-  if (S.ribs > 4 && !host.clear) { const c = [0, .1, -.1], u = norm([1, -.75, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .09), norm(cross(u, v)), .055, .03, { c }); }
+  if (S.ribs > 2 && !host.clear && !host.slim) { const c = [0, cy, 0]; rib(loop(c, [0, 0, -1], UP, -.75, 1.62, .07), [1, 0, 0], .10, .04, { c }); }
+  if (S.ribs > 3 && !host.clear && !host.slim) { const c = [0, .1, -.1], u = norm([1, .55, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .07), norm(cross(u, v)), .06, .032, { c }); }
+  if (S.ribs > 4 && !host.clear && !host.slim) { const c = [0, .1, -.1], u = norm([1, -.75, 0]), v = [0, 0, -1]; rib(loop(c, u, v, -.15, Math.PI + .15, .09), norm(cross(u, v)), .055, .03, { c }); }
 
   /* piers and brackets that carry the stairs */
   for (const [p, n, o, t, hw, U] of piers) {
@@ -264,6 +268,7 @@ export function grow(host, S) {
   }
 
   const snakes = S.serpents > 0 ? serpents({ S, hf, floor, host, lanes, inLane, smoothMax }, Math.round(S.serpents)) : null;
+  if (S.bold > 0) sweeps({ S, hf, floor, host, lanes, inLane, smoothMax, B, kk, put, frame }, Math.max(1, Math.round(S.bold * 5)));
 
   /* ── scrolls: arms out of round mouths. They move, so nothing may grow on them ── */
   const coils = [];
@@ -442,10 +447,17 @@ export function grow(host, S) {
   const nCable = Math.round(22 * S.chains);
   for (let i = 0, k = 0; i < 400 && k < nCable && posts.length > 4; i++) { const a = R.pick(posts), b = R.pick(posts), d = dist(a, b); if (d < .35 || d > 1.5) continue; const sag2 = d * R.f(.08, .25), P = []; let ok = true; for (let j = 0; j <= 16; j++) { const t = j / 16, q = lerp3(a, b, t); q[1] -= sag2 * 4 * t * (1 - t); if (j > 1 && j < 15 && (G.sd(q) < .01 || bare(q, 0) < .3 || inLane(q, 0))) ok = false; P.push(q); } if (!ok) continue; B.tube(P, .0058, 5, zone(R.ok(.5) ? Z.PLAIN : Z.METAL, kk()), { tu: 1 }); k++; }
 
-  /* ornaments, moons and small balloons that hang from whatever juts out */
-  if (S.hangs > 0) { const n = Math.round(22 * S.hangs), sd = zone(Z.METAL, kk()); for (let i = 0, k = 0; i < 900 && k < n; i++) {
-    let p; const r = R4.f(.045, .095) * S.size; if (hang.length && R4.ok(.45)) p = add(R4.pick(hang), [0, 0, R4.f(-.12, .12)]); else { const p0 = host.sampler.sample(R4), n0 = hf.grad(p0); if (n0[1] > .35 || p0[1] < floor + .5) continue; const o = mad(p0, n0, .7), t = G.march(o, mul(n0, -1), .8); if (t == null) continue; p = mad(o, n0, -t - .01); const out = norm([n0[0], .15, n0[2]]), e = mad(p, out, r * 1.5 + .05); if (G.sd(e) < r * .9) continue; rod(mad(p, out, -.03), e, .008, { metal: 1 }); put('ball', e, [1, 0, 0], UP, [0, 0, 1], .014); p = e; }
-    const L = R4.f(.05, .34), long = L + r * 3; let free = p[1] - long > floor + .03; for (let y = L; y <= long && free; y += .05) if (G.sd([p[0], p[1] - y, p[2]]) < r * .85 || inLane([p[0], p[1] - y, p[2]], r)) free = false; if (!free || bare([p[0], p[1] - L - r, p[2]], r) < .4 || !room('chain', p, r * 1.4, 1)) continue; room('chain', p, r * 1.4, 1)(); const e = mad(p, UP, -L); B.tube([p, e], .004, 5, sd, { tu: 1 }); const a = R4.f(-.5, .5) + (p[2] < 0 ? Math.PI : 0) + p[0] * .5, f = [Math.sin(a), 0, Math.cos(a)]; put(R4.ok(.6) ? 'bauble' : 'crescent', e, cross(UP, f), UP, f, r, { tile: 1 }); k++; } }
+  /* ornaments, moons and small balloons that hang from whatever juts out; and globes of wire and bottles */
+  const dangle = (R4, n, sizes, long1, pick, tidy) => { const sd = zone(Z.METAL, kk()); for (let i = 0, k = 0; i < 900 && k < n; i++) {
+    let p, peg = null; const r = R4.f(...sizes) * S.size; if (hang.length && R4.ok(.45)) p = add(R4.pick(hang), [0, 0, R4.f(-.12, .12)]); else { const p0 = host.sampler.sample(R4), n0 = hf.grad(p0); if (n0[1] > .35 || p0[1] < floor + .5) continue; const o = mad(p0, n0, .7), t = G.march(o, mul(n0, -1), .8); if (t == null) continue; p = mad(o, n0, -t - .01); const out = norm([n0[0], .15, n0[2]]), e = mad(p, out, r * 1.5 + .05); if (G.sd(e) < r * .9) continue; const p1 = p; peg = () => { rod(mad(p1, out, -.03), e, .008, { metal: 1 }); put('ball', e, [1, 0, 0], UP, [0, 0, 1], .014); }; if (!tidy) { peg(); peg = null; } p = e; }
+    const L = R4.f(.05, long1), long = L + r * 3; let free = p[1] - long > floor + .03; for (let y = L; y <= long && free; y += .05) if (G.sd([p[0], p[1] - y, p[2]]) < r * .85 || inLane([p[0], p[1] - y, p[2]], r)) free = false; if (!free || bare([p[0], p[1] - L - r, p[2]], r) < .4 || !room('chain', p, r * 1.4, 1)) continue; room('chain', p, r * 1.4, 1)(); if (peg) peg(); const e = mad(p, UP, -L); B.tube([p, e], .004, 5, sd, { tu: 1 }); const a = R4.f(-.5, .5) + (p[2] < 0 ? Math.PI : 0) + p[0] * .5, f = [Math.sin(a), 0, Math.cos(a)]; put(pick(R4), e, cross(UP, f), UP, f, r, { tile: 1 }); k++; } };
+  if (S.hangs > 0) dangle(R4, Math.round(22 * S.hangs), [.045, .095], .34, q => q.ok(.6) ? 'bauble' : 'crescent');
+  if (S.globes > 0) {
+    const R7 = rng(S.seed * 41 + 13); dangle(R7, Math.round(15 * S.globes), [.06, .125], .62, q => q.pick(['globe', 'globe', 'flask', 'flagon']), true);
+    /* and larger ones that stand: on the very top, and round the foot */
+    const stand1 = (x, z, r) => { const t = G.march([x, 2.7, z], [0, -1, 0], 4.3); if (t == null) return false; const y = 2.7 - t, p = [x, y + r, z]; if (inLane(p, r * .8) || y + r * 2 > 2.6) return false; for (let a = 0; a < TAU; a += .9) if (G.sd([x + Math.cos(a) * r * .8, y + r * 1.1, z + Math.sin(a) * r * .8]) < .01) return false; put('drum', mad([x, y, z], UP, -.05), [1, 0, 0], UP, [0, 0, 1], [r * .5, r * .22, r * .5], { tile: 1 }); const f = R7() * TAU, F1 = [Math.sin(f), 0, Math.cos(f)], up = r * .30; put('globe2', [x, y + up + r * 2.28 - .05, z], cross(UP, F1), UP, F1, r, { tile: 1 }); G.stampBox([x, y + up + r * .9, z], [1, 0, 0], UP, [0, 0, 1], [r * .8, r * .9, r * .8]); lanes.push([x, y + up + r * .9, z, r]); return true; };
+    if (S.globes > .4) stand1(0, 0, .24) || stand1(0, -.1, .17); for (let i = 0, k = 0; i < 60 && k < Math.round(3 * S.globes); i++) { const a = R7() * TAU, d = R7.f(1.55, 1.8), r = R7.f(.13, .22) * Math.min(1.2, S.size); if (S.plinth && Math.abs(Math.sin(a)) > .2 && stand1(Math.sin(a) * d, Math.cos(a) * d, r)) k++; }
+  }
 
   /* ── armillary rings ── */
   const RD = host.clear ? [[[-.10, .16, .98], 1.98], [[.14, .06, .98], 1.84], [[.04, -.12, .98], 2.12], [[-.18, 0, .98], 1.70], [[.10, .16, .98], 2.24]] : [[[-.52, .36, .80], 1.98], [[.66, .62, .42], 1.84], [[.10, .97, .22], 2.12], [[-.80, .30, -.45], 2.06], [[.30, .22, .92], 2.24]];
