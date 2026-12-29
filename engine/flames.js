@@ -1,7 +1,7 @@
 /* flames.js — fire that burns where it stands: in the furnaces of the foundry, on chimneys, and, when somebody asks for it,
    on every lamp of every world and round the foot of the object. One flame is a flat piece that always faces the eye and
    stands where its lamp stands, so it bends with a curling city and turns with a big wheel. Its shape is worked out in the
-   drawing: tongues that climb and part, in four bands from the core to the rim, like a print. It flows; nothing flashes. */
+   drawing, as the dragon's fire is made: tongues one through the other, bright and dense within, thin and torn at the tips. It flows; nothing flashes. */
 export const SPARKS = 7, ROWS = 8;
 /* corners of the flame, in rows so that it can bend, then of its sparks. x, y: the corner, zone: 0 the flame, or which spark */
 export const flameMesh = () => { const v = [], i = []; for (let r = 0; r <= ROWS; r++) { for (const x of [-1, 0, 1]) v.push(x, r / ROWS, 0, 0, 1, 0, 0, 0, 0); if (r) for (const c of [0, 1]) { const a = r * 3 + c, b = a - 3; i.push(b, b + 1, a, a, b + 1, a + 1); } } for (let k = 1; k <= SPARKS; k++) { const o = v.length / 9; for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) v.push(x, y, 0, 0, 1, 0, 0, 0, k); i.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } return { v: new Float32Array(v), i: new Uint32Array(i) }; };
@@ -26,7 +26,7 @@ void main(){
   vec2 z; vec3 p=curl(a,z), q=curl(b,z), T=q-p; float H=length(T); T/=max(H,1e-5); vec3 V=uEye3-(p+q)*.5; float D=length(V); V/=max(D,1e-4); float shrunk=H/max(tall*k,1e-5); wide*=k*shrunk;
   float over=smoothstep(.75,.98,abs(dot(T,V))); T=normalize(mix(T,uRise1,over*.7)); vec3 S=normalize(cross(T,V)); fC=vec2(aP.x,aP.y); vKind=aZ; vF=vec4(h1(id,1u),wide/max(H,1e-4),(1.-smoothstep(uFar.x,uFar.y,D)*uFar.z)*smoothstep(max(.10,H*.30),max(.45,H*1.3),D),0.);
   if(aZ<.5) p+=S*aP.x*wide+T*H*(aP.y*1.26-.06);
-  else { uint s=hsh(id+uint(aZ)*31u); float u=fract(uT*(.16+.12*h1(s,2u))+h1(s,3u)), r=max(H*.022,D*.0016)*(.6+.8*h1(s,4u)); p+=T*H*(.35+1.9*u)+S*wide*(.55*sin(uT*(.9+h1(s,5u))+h1(s,6u)*40.)*(.35+u)+(h1(s,7u)-.5)*.6); p+=(S*aP.x+T*(aP.y*2.-1.))*r; vF.w=u; fC.y=aP.y*2.-1.; vF.z*=smoothstep(0.,.12,u)*(1.-smoothstep(.55,1.,u)); }
+  else { uint s=hsh(id+uint(aZ)*31u); float u=fract(uT*(.16+.12*h1(s,2u))+h1(s,3u)), r=min(max(H*.022,D*.0016),H*.034)*(.6+.8*h1(s,4u)); p+=T*H*(.35+1.9*u)+S*wide*(.55*sin(uT*(.9+h1(s,5u))+h1(s,6u)*40.)*(.35+u)+(h1(s,7u)-.5)*.6); p+=(S*aP.x+T*(aP.y*2.-1.))*r; vF.w=u; fC.y=aP.y*2.-1.; vF.z*=smoothstep(0.,.12,u)*(1.-smoothstep(.55,1.,u)); }
   gl_Position=uVP*vec4(p,1.);
   if(uSmear.z>0.) for(int j=0;j<2;j++){ float d=clamp(uSmear.x+uSmear.y*gl_Position.y/max(gl_Position.w,.02),0.,1.)*9.; int i=int(min(d,8.)); d-=float(i); gl_Position=(uPast[i]*(1.-d)+uPast[i+1]*d)*vec4(p,1.); }
 }`;
@@ -37,10 +37,14 @@ void main(){
   vec3 c; float a, s=vF.x*40.;
   if(vKind>.5){ float l=length(fC); a=exp(-l*l*3.)*.6+smoothstep(.55,.3,l); a*=smoothstep(1.,.7,l); c=mix(uHue[1],uHue[3],vF.w); }
   else {
-    float y=fC.y*1.26-.06, t=uT*1.05+s, x=fC.x*vF.y; x+=(.085*sin(y*5.2-t*2.9)+.045*sin(y*10.5-t*4.7+1.3))*max(y,0.)*(.6+vF.y*.6);
-    float e=clamp(abs(x)/(vF.y*.74),0.,1.), n=.64*nz(vec2(x*4.2+s,y*2.5-t*1.55))+.36*nz(vec2(x*9.5-s,y*5.6-t*2.6));
-    float H=(1.-pow(e,1.7))*(.52+.74*n), q=1.-max(y,0.)/max(H,.02); if(e>=1.) q=-1.; q=min(q,1.15-e*e*.75); float f=max(fwidth(q),.012);
-    /* from the rim inward: four bands, with soft edges */
-    c=mix(uHue[3],uHue[2],smoothstep(.10-f,.24+f,q)); c=mix(c,uHue[1],smoothstep(.34-f,.50+f,q)); c=mix(c,mix(uHue[0],vec3(1.,.99,.93),.45),smoothstep(.62-f,.84+f,q)); a=smoothstep(-f*.5,.07+f,q)*smoothstep(-.02,.07,y);
-    vec2 g=vec2(fC.x,(y-.38)*1.55); float gl1=max(0.,1.-length(g)); gl1*=gl1*.34*(1.-uPale*.6); c=mix(uHue[2],c,a/(a+gl1+1e-4)); a=a+gl1*(1.-a); }
-  a*=vF.z*uGain; if(a<.004) discard; o=vec4(c*a,clamp(a*mix(.80,1.,uPale),0.,1.)); }`;
+    /* tongues, five of them, one through the other, the tallest in the middle: hot and dense at the foot, thin and torn at the tips */
+    float y=fC.y*1.26-.06, up=max(y,0.), t=uT*1.05+s, x=fC.x*1.16, n=nz(vec2(x*1.5+s,y*2.4-t*1.5)), m=nz(vec2(x*3.4-s,y*5.2-t*2.7)), heat=0.; uint id=uint(vF.x*65535.+.5);
+    x+=((n-.5)*1.05+(m-.5)*.30+.15*sin(y*5.2-t*2.9)+.07*sin(y*10.5-t*4.7+1.3))*up*(.7+.5*up);
+    for(int k=0;k<5;k++){ uint j=hsh(id*7u+uint(k)); float r0=h1(j,1u), r1=h1(j,2u), side=float(k-2)*.5, mid=k==2?1.:0., H=mix(.46+.34*r0,1.02,mid)*(.88+.12*sin(t*(1.1+r1)+r0*40.)), v=up/H; if(v>=1.) continue;
+      float w=mix(.32+.08*r1,.60,mid)*pow(v+.07,.36)*pow(1.-v,.80)*1.5, u=(x-side*(.86-.40*v)-.10*sin(v*4.-t*2.3+r1*30.)*v)/w, d=max(0.,1.-u*u), lick=.5+.5*sin(u*2.6+v*8.-t*4.2+r0*30.+n*5.);
+      heat+=d*(.50+.55*lick)*mix(.62,1.,mid)*(1.-.62*v); }
+    heat*=.62+.76*m; heat=max(0.,heat-up*.42*(1.-n)); float q=heat*(1.22-.50*up);
+    c=mix(uHue[4],uHue[3],smoothstep(.02,.20,q)); c=mix(c,uHue[2],smoothstep(.16,.46,q)); c=mix(c,uHue[1],smoothstep(.42,.90,q)); c=mix(c,mix(uHue[0],vec3(1.,.99,.93),.5),smoothstep(.86,1.55,q));
+    a=(1.-exp(-heat*2.6))*smoothstep(-.06,.05,y)*smoothstep(1.16,.98,abs(fC.x*1.16));
+    vec2 g=vec2(fC.x,(y-.36)*1.5); float gl1=max(0.,1.-length(g)); gl1*=gl1*.30*(1.-uPale*.6); c=mix(uHue[2],c,a/(a+gl1+1e-4)); a=a+gl1*(1.-a); }
+  a*=vF.z*uGain; if(a<.004) discard; o=vec4(c*a,clamp(a*mix(vKind>.5?.80:.66,1.,uPale),0.,1.)); }`;

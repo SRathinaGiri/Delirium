@@ -5,20 +5,20 @@
      finish   ink lines from depth / normal / id edges, backdrop, grade
      gather   frames with sub-pixel jitter pile up while nothing moves, which
               gives clean edges and a soft shadow for free */
-import { SKIES } from './skies.js?v=2.33.0';
-import { CURLS } from './curls.js?v=2.33.0';
-import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.33.0';
-import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.33.0';
-import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.33.0';
-import { rgb } from './palette.js?v=2.33.0';
-import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.33.0';
-import { DANCERS } from './people.js?v=2.33.0';
-import { RED, CYAN } from './stereo.js?v=2.33.0';
-import { rollers, ROUND } from './rolling.js?v=2.33.0';
-import { FLAME_V, FLAME_F, SPARKS, ROWS, flameMesh, firesIn, lampsIn, ringOf, beaconOn } from './flames.js?v=2.33.0';
-import { FIRE_V, FIRE_F, fires, firesOf, throat, WAY, ASIDE } from './fire.js?v=2.33.0';
-import { RIB_V, RIB_F, STRIPS, plan as ribbonPlan, lightsOf } from './ribbons.js?v=2.33.0';
-import { matterOf, oneOf, surfaceOf, finishOf } from './matter.js?v=2.33.0';
+import { SKIES } from './skies.js?v=2.33.1';
+import { CURLS } from './curls.js?v=2.33.1';
+import { LIES, LEAF, FALLS, FLAKE, AIR } from './weather.js?v=2.33.1';
+import { buildAtlasLayers, ATLAS_CELL } from './atlas.js?v=2.33.1';
+import { FRACTILES, drawTiles, tilesNow } from './fractiles.js?v=2.33.1';
+import { rgb } from './palette.js?v=2.33.1';
+import { norm, cross, dot, sub, perp, mad } from './vec.js?v=2.33.1';
+import { DANCERS } from './people.js?v=2.33.1';
+import { RED, CYAN } from './stereo.js?v=2.33.1';
+import { rollers, ROUND } from './rolling.js?v=2.33.1';
+import { FLAME_V, FLAME_F, SPARKS, ROWS, flameMesh, firesIn, lampsIn, ringOf, beaconOn } from './flames.js?v=2.33.1';
+import { FIRE_V, FIRE_F, fires, firesOf, throat, WAY, ASIDE } from './fire.js?v=2.33.1';
+import { RIB_V, RIB_F, STRIPS, plan as ribbonPlan, lightsOf } from './ribbons.js?v=2.33.1';
+import { matterOf, oneOf, surfaceOf, finishOf } from './matter.js?v=2.33.1';
 
 const TAU = Math.PI * 2;
 export const HEAD = `#version 300 es
@@ -759,7 +759,7 @@ export function createRenderer(gl, lean) {
     const flame = S.fire > 0 && S.host === 'dragon' && S.place === 'stand' && !S.morph && !S.dive && !S.nest ? S.fire : 0;
     const jaws = flame && !(S.glow > 0) ? mad(throat([S.melt || 0, S.breathe || 0, time]), WAY, .95) : null, lit = jaws ? [...jaws, .62, .42 * flame] : scene.glow || (city ? null : [0, .05, 0, 1.25, 0]), g0 = lit ? lit[4] : 0, ga = Math.min(1, g0 + (S.glow || 0) * (1 - g0));
     const W = win.W, H = win.H, night = S.night || 0, sea = S.water || 0, voidc = rgb(S.voidc || pal.void).map((v, i) => v + ([.020, .028, .070][i] - v) * night * .8), glow = rgb(pal.glow), jx = halton(nj + 1, 2) - .5, jy = halton(nj + 1, 3) - .5;
-    const f = norm(sub(cam.at, cam.eye)), X = norm(cross(f, cam.up || [0, 1, 0])), Y = cross(X, f), d = cam.dist, near = scene.near || Math.max(.04, d - 3.3), far = scene.far || scene.wall || d + 4.2, tn = Math.tan(cam.fov * Math.PI / 360);
+    const f = norm(sub(cam.at, cam.eye)), X = norm(cross(f, cam.up || [0, 1, 0])), Y = cross(X, f), d = cam.dist, near0 = scene.near || Math.max(.04, d - 3.3), near = cam.ahead ? Math.min(near0, Math.max(.04, cam.least || 0, near0 - cam.ahead)) : near0, far = scene.far || scene.wall || d + 4.2, tn = Math.tan(cam.fov * Math.PI / 360);
     /* the window as an off-centre frustum */
     const sx = W / H * tn, x0 = (win.x / W * 2 - 1) * sx, x1 = ((win.x + T.w) / W * 2 - 1) * sx, y0 = (win.y / H * 2 - 1) * tn, y1 = ((win.y + T.h) / H * 2 - 1) * tn;
     T.near = near; T.far = far; const off = cam.off || 0, sh0 = win.sh ? win.sh[0] : 0, sh1 = win.sh ? win.sh[1] : 0;
