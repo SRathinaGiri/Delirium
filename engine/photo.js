@@ -3,8 +3,8 @@
    ornament stays as fine as it is and whatever is out of focus blurs as it does through glass. From there light is
    followed for real: to the lamps, off one thing onto the next, out to the sky. For that every triangle, just as it
    stands, bent and melted, is read back from the card and sorted into a tree of boxes (bvh.js). */
-import { VS, FS, COMMON, HEAD, flowing, withFlow } from './render.js?v=2.30.0';
-import { rgb } from './palette.js?v=2.30.0';
+import { VS, FS, COMMON, HEAD, flowing, withFlow } from './render.js?v=2.31.0';
+import { rgb } from './palette.js?v=2.31.0';
 const VQ = HEAD + 'layout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }', WIDE = 4096, LAMPS = 24;
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(...a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lin = c => c.map(v => v ** 2.2);
 /* every corner as it stands in the picture */
@@ -16,6 +16,7 @@ vec2 oct(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.y
   vec2 e=floor((oct(g)*.5+.5)*4095.+.5); float rough=mode==6?.12:mode==1?.42:mode==7||mode==10?.50:mode==8?.38:.58; rough=mix(rough,.27,clamp(met,0.,1.)); rough=mix(mix(mix(rough,.88,snow),.32,wet*.6),.045,pool);
   if(gem>0.){ /* inside, what the app shows; on top, a real mirror */ vec3 b0=sin(qg.yzx*1.7+qg)*.22, z=studio(normalize(reflect(refract(-V,gn1,.66),gn2)+b0))*tint*1.35+tint*.16+rim*.35+rim2*tint*.2+col*uGem.w*.4; col=mix(col,clamp(z,.04,1.),gem); met=mix(met,.34,gem); rough=mix(rough,.075,gem); n=normalize(mix(n,gn1,gem)); }
   if(mode==12){ col=mix(uPal[0]*.3,vec3(.93),ball); met=ball; rough=mix(.5,.06,ball); }
+  if(mode==18){ bool gl1=(vK.y&255)==1; met=gl1?0.:1.; rough=gl1?.05:.035; if(!gl1) col=min(col,.95); }
   bool glow=em>.02&&mode!=11; oC=vec4(clamp(col,0.,1.),clamp(met,0.,1.)); if(glow) oC.rgb=mix(oC.rgb,lit,min(1.,em)*.7);
   oN=vec4(normalize(curled(n)),mode==11?20.:glow?1.+min(em,1.)*8.:rough); oP=vec4(vB,1.+e.x*4096.+e.y); }`;
 const GLASSY = FS.slice(FS.indexOf('vec3 glass(vec2 p'), FS.indexOf('/* light through moving water */'));
@@ -50,6 +51,7 @@ void skin(int i,vec3 b,vec3 d,vec3 hit,out vec3 alb,out float met,out float roug
   if(mode==17){ alb=vec3(.05); em=pow(uHotL,vec3(2.2))*uGlow*3.; return; }
   if(mode==15){ alb=pow(mix(uPal[11],uPal[17],.3),vec3(2.2)); em=alb*(uGlow*.6+uGa*.8); return; }
   if(mode==12){ alb=vec3(.85); met=1.; rough=.12; return; }
+  if(mode==18){ bool gl1=m==1; alb=pow(gl1?s.mid:vec3(.93),vec3(2.2)); met=gl1?0.:1.; rough=.05; return; }
   if(mode==16){ alb=textureLod(uPic,uv,3.).rgb; alb=pow(mix(alb,ramp(dot(alb,vec3(.299,.587,.114))),uPicK.y),vec3(2.2)); return; }
   if(mode==1) alb=s.mid; else if(mode==2){ alb=s.gold; if(dot(alb,vec3(.33))<.35) alb=uPal[13]; met=1.; rough=.27; } else if(mode==5) alb=uPal[0]*.7; else if(mode==10) alb=mix(uPal[11],vec3(1.),.25); else if(mode==9) alb=uPal[0]*.4; else if(mode==7) alb=mix(uPal[3],uPal[11],.3); else if(mode==6) alb=uPal[11]; else if(fam==1||mode==8) alb=mix(s.mid,mix(s.ivory,s.gold,.4),.38);
   else { bool flat1=uv.x<-90.; vec3 t=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,m),flat1?7.:2.5).rgb; vec2 t2=textureLod(uAtl,vec3(flat1?hit.xy*3.+hit.z:uv,acc(m)),flat1?7.:2.5).rg; alb=paint(t,t2,s,h); }
@@ -125,7 +127,7 @@ export class Photo {
     this.count = got.n; if (!got.n) throw new Error(gl.isContextLost() ? 'The graphics card was too busy. Please open the photo again.' : 'There is nothing in this picture to photograph.'); stamp('corners'); step(.35);
     const { f, X, Y } = this.cam(0), list = []; this.names = []; const mid = this.pts.length ? add([0, 0, 0], this.pts.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / this.pts.length) : add(c.eye, f, F); this.mid = mid;
     for (const k in FROM) for (const r of REACH) { const v = FROM[k], l = len(v), D = Math.max(F, .6) * r; list.push([0, 1, 2].map(i => mid[i] + (X[i] * v[0] + Y[i] * v[1] + f[i] * v[2]) / l * D)); this.names.push([k, r]); }
-    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.30.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
+    const near = this.pts.map(p => add(p, sub(c.eye, p), .004)), W = new Worker(new URL('./bvh.js?v=2.31.0', import.meta.url), { type: 'module' }); const V2 = await new Promise((ok, no) => { W.onmessage = e => ok(e.data); W.onerror = e => no(new Error(e.message || 'The scene could not be sorted.')); W.postMessage({ P, S, n: got.n, points: near, lights: list }, [P.buffer, S.buffer]); }).finally(() => W.terminate());
     if (!this.live) return this; if (gl.isContextLost()) throw new Error('The graphics card ran out of room. Try a smaller size.'); stamp('tree'); step(.8); this.reach = V2.reach; this.spots = list; this.lamps = got.lamps;
     const put = (A, per, i, f, t) => { const n = A.length / 4, hh = Math.ceil(n / WIDE), x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, i, WIDE, hh); const full = Math.floor(n / WIDE); if (full) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WIDE, full, f, t, A.subarray(0, full * WIDE * 4)); if (n > full * WIDE) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, full, n - full * WIDE, 1, f, t, A.subarray(full * WIDE * 4)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)); return x; };
     this.tN = put(V2.nodes, 4, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tT = put(V2.tris, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT); this.tS = put(V2.shade, 2, gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT); step(1); this.exp = 1; this.set(this.look || {}); return this;

@@ -1,14 +1,14 @@
 /* parts.js — the machine vocabulary. Every part stands on y = 0 and grows
    along +Y, so placing it on a surface is only a matter of pointing Y along the
    normal. Unit footprint: radius 1 (gears: pitch radius 1). */
-import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.30.0';
-import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.30.0';
-import { fractalParts } from './fractals.js?v=2.30.0';
-import { maskPart } from './faces.js?v=2.30.0';
-import { peopleParts, PEOPLE } from './people.js?v=2.30.0';
-import { critterParts } from './critters.js?v=2.30.0';
-import { floraParts } from './flora.js?v=2.30.0';
-import { skullRaw } from './host.js?v=2.30.0';
+import { Builder, Z, zone, BOXUV, surfaceNets, dress } from './build.js?v=2.31.0';
+import { add, mul, mad, norm, sub, cross } from './vec.js?v=2.31.0';
+import { fractalParts } from './fractals.js?v=2.31.0';
+import { maskPart } from './faces.js?v=2.31.0';
+import { peopleParts, PEOPLE } from './people.js?v=2.31.0';
+import { critterParts } from './critters.js?v=2.31.0';
+import { floraParts } from './flora.js?v=2.31.0';
+import { skullRaw } from './host.js?v=2.31.0';
 
 const TAU = Math.PI * 2, X = [1, 0, 0], Y = [0, 1, 0], W = [0, 0, 1];
 const O = k => zone(Z.ORN, k), P = k => zone(Z.PLAIN, k), M = k => zone(Z.METAL, k), D = k => zone(Z.MEDAL, k), B = k => zone(Z.BAND, k), K = k => zone(Z.DARK, k);
@@ -45,6 +45,7 @@ export function buildParts() {
   T.rod = make(b => b.lathe([[1, -1], [1, 1]], 10, P(1), { tu: 2 }));
   T.rodm = make(b => b.lathe([[1, -1], [1, 1]], 10, M(1), { tu: 2 }));
   T.ball = make(b => b.sphere([0, 0, 0], 1, 20, 32, O(1), { tu: 6, tv: 3 }));
+  T.mball = make(b => b.sphere([0, 0, 0], 1, 40, 56, zone(18, 0))); T.gball = make(b => b.sphere([0, 0, 0], 1, 40, 56, zone(18, 1)));      // these roll (rolling.js)
   T.eyeball = make(b => b.sphere([0, 0, 0], 1, 64, 72, zone(Z.IRIS, 1)));
   T.rivet = make(b => { b.lathe([[1, 0], [1, .15]], 10, M(1)); b.turn(domeProf(.85, .6, .15), 4, 10, M(1)); });
   T.pearl = make(b => { b.lathe([[1, 0], [1, .25]], 12, M(1)); b.sphere([0, .85, 0], .8, 8, 12, P(2)); });
