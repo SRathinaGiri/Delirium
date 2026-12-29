@@ -32,7 +32,7 @@ export const surfaceOf = FS => put(FS, [
   ['layout(location=1) out vec4 oN;', 'layout(location=1) out vec4 oN; layout(location=2) out vec4 oM; uniform sampler2D uBeh, uBehD; uniform float uMatPx;'],
   ['void main(){\n', STUFF + ROOM + 'void main(){\n'],
   ['n=bump(n,h,bk*uRelief);', '{ int s0=stuff(id,vK.w==1&&met>.5?2:mode); float k=s0>0&&s0<4?.2*uMat.y:1.; if(k>0.) n=bump(n,h,bk*uRelief*k); }'],
-  ['  /* light: a key with a real shadow', '  int st=snow>.4?0:stuff(id,vK.w==1&&met>.5?2:mode); if((uMat.w>.5)!=(st==2)) discard; oM=vec4(0.);\n  /* light: a key with a real shadow'],
+  ['  /* light: a key with a real shadow', '  int st=snow>.4||gem>0.?0:stuff(id,vK.w==1&&met>.5?2:mode); if((uMat.w>.5)!=(st==2)) discard; oM=vec4(0.);\n  /* light: a key with a real shadow'],
   ['  oC=vec4(o,al);', `  if(st>0){
     bool trim=mode==2||(vK.w==1&&met>.5); vec3 own=solid(id), g0=normalize(vN); if(dot(g0,V)<0.) g0=-g0; if(dot(g0,n)<0.) g0=n; n=normalize(mix(g0,n,st==2?0.:st==4?.10:uMat.y)); nv=clamp(dot(n,V),0.,1.); H=normalize(uSun+V);
     float s=.02+.30*(1.-uMat.z), f5=pow(1.-nv,5.); vec3 E=room(reflect(-V,n),s), hot=vec3(1.,.95,.85)*sh*(pow(clamp(dot(n,H),0.,1.),mix(24.,220.,uMat.z))*(.5+.9*uMat.z)); float lv=mix(.80,1.,sh)*(.72+.42*clamp(dot(L,vec3(.33)),0.,1.3)), on=em*sh1;

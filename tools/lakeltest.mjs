@@ -1,7 +1,7 @@
 /* lakeltest — mushrooms, plants, ornaments, ribbons, balloons, the totem, the glow, the new forms and backdrops.
    node tools/lakeltest.mjs grow|draw|forms|moods|cost [phone] */
 import { open } from './shot.mjs'; const [what = 'grow', phone] = process.argv.slice(2); let bad = 0, n = 0; const is = (ok, t) => { n++; if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + t); };
-const NEW = ['ape', 'mask', 'dragon', 'helter'], WORLDS = ['funnel', 'blocks', 'bones', 'forest', 'canyon', 'clouds'];
+const NEW = ['ape', 'mask', 'dragon', 'helter'], WORLDS = ['funnel', 'blocks', 'bones', 'forest', 'canyon', 'clouds', 'picture'];
 if (what === 'grow') {
   const v = /VERSION = '([^']+)'/.exec((await import('node:fs')).readFileSync(new URL('../main.js', import.meta.url), 'utf8'))[1], { grow } = await import('../engine/accrete.js?v=' + v), { libraryHost } = await import('../engine/host.js?v=' + v);
   const S0 = { density: 1, depth: .5, size: 1, bare: 1, gears: 1, pipes: 1, greeble: 1, skulls: 3, gizmos: 1, fractals: 1, spirals: 1, ribs: 2, escher: .6, stairs: 2, stairW: 1, coils: 3, coilSize: 1, curl: 1, chains: 1, rings: 1, ringR: 1, spheres: 1, eyes: 8, people: 1, critters: 1, plinth: true, base: 'auto', seed: 7, shrooms: 0, plants: 0, hangs: 0, bands: 0, bandT: '', totem: false, balloons: 0 };
