@@ -4,8 +4,8 @@
    signed distances that parts query. The field is also what makes growth
    accrete: every placed part is stamped into it, so the next part finds the
    surface of the machinery, not only the surface of the host. */
-import { surfaceNets, dress, zone, Z } from './build.js?v=2.31.0';
-import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.31.0';
+import { surfaceNets, dress, zone, Z } from './build.js?v=2.32.0';
+import { sub, dot, cross, norm, mad, len, clamp } from './vec.js?v=2.32.0';
 
 /* ── distance functions ── */
 const H = Math.hypot, abs = Math.abs, max = Math.max, min = Math.min;
@@ -217,6 +217,18 @@ function helter(p) {
   d = sm(d, sph(p, 0, 1.58, 0, .19), .05); d = sm(d, cap(p, 0, 1.6, 0, 0, 2.05, 0, .06, .012), .04); return max(d, -1.5 - p[1]);
 }
 const mix2 = (a, b, t) => a + (b - a) * t;
+/* a bottle: a round belly, shoulders, a neck with a lip, a ball for a stopper, and two bands that wind up it */
+function bottle(p) {
+  const r = H(p[0], p[2]), y = p[1], k = clamp((y - .22) / .78, 0, 1), w = mix2(y < -1.2 ? .80 - .09 * ((-1.2 - y) / .3) ** 2 : .80, .275, k * k * (3 - 2 * k)); let d = max((r - w) * (k > 0 && k < 1 ? .72 : .97), y - 1.50);
+  if (y < 1.35 && y > -1.5) { const c = Math.max(0, Math.cos(Math.atan2(p[0], p[2]) * 2 - y * 3.4)); d -= .055 * c ** 5 * mix2(1, .5, k); }
+  d = min(d, max(abs(r - .33) - .055, abs(y - 1.36) - .075) - .012); d = min(d, max(r - .37, abs(y - .99) - .035)); d = sm(d, sph(p, 0, 1.76, 0, .27), .04); return max(d, -1.5 - y);
+}
+/* a great shell with a whirlpool in it: arms that wind in toward an eye */
+function swirl(p) {
+  const x = p[0], y = p[1] - .22, z = p[2], R = H(x / 1.20, y / 1.28), a = Math.atan2(y, x), out = ell(p, 0, .22, -.10, 1.46, 1.54, .66), bowl = ell(p, 0, .22, 1.02, 1.24, 1.32, 1.06);
+  const c = .5 + .5 * Math.cos(5 * a - 7.5 * Math.log(max(R, .05))), arm = .17 * c * Math.sqrt(c) * clamp((R - .16) / .22, 0, 1) * clamp((1.08 - R) / .16, 0, 1); let d = max(out, -(bowl + arm) * .74);
+  d = min(d, lids(p, 0, .22, .10, .235, .30, .285, .045)); d = sm(d, cap(p, 0, -1.02, -.14, 0, -1.9, -.10, .42, .78), .28); return max(d, -1.5 - p[1]);
+}
 
 export const HOSTS = {
   eye:   { label: 'Eye',   f: eye,   lo: [-1.35, -1.6, -1.05], hi: [1.35, 1.9, 1.15], cell: .026, bare: [[0, .14, .62, .92]], eyes: [[0, .15, .22, .63, .06, .02]], floor: -1.5 },
@@ -235,8 +247,12 @@ export const HOSTS = {
   ape: { label: 'Ape', f: ape, lo: [-1.35, -1.6, -1.1], hi: [1.35, 1.7, 1.2], cell: .027, bare: [[0, .18, .72, .62]], eyes: [[.27, .35, .575, .13, 0, 0], [-.27, .35, .575, .13, 0, 0]], floor: -1.5 },
   mask: { label: 'Winged mask', f: mask, lo: [-1.75, -1.6, -.75], hi: [1.75, 1.95, .8], cell: .026, bare: [[0, .02, .45, .66], [1.15, .80, -.05, .46], [-1.15, .80, -.05, .46]], eyes: [[.27, .16, .335, .125, 0, 0], [-.27, .16, .335, .125, 0, 0]], floor: -1.5, top: 1.1, calm: 1 },
   dragon: { label: 'Dragon', f: dragon, lo: [-1.5, -1.6, -1.6], hi: [1.65, 2.0, 1.45], cell: .027, bare: [[.42, .44, .62, .74], [.0, 1.35, -.6, .42], [-.75, 1.05, -.5, .40]], eyes: [[.352, .655, -.073, .12, 1.0, .1], [-.182, .655, .315, .12, -.2, .1]], floor: -1.5 },
-  helter: { label: 'Winding tower', f: helter, lo: [-1.3, -1.6, -1.3], hi: [1.3, 2.15, 1.3], cell: .027, bare: [[0, -.75, .95, .48], [0, .10, .8, .42], [0, .85, .6, .34]], eyes: [], floor: -1.5, top: 1.2, sides: 8, calm: 1 }
+  helter: { label: 'Winding tower', f: helter, lo: [-1.3, -1.6, -1.3], hi: [1.3, 2.15, 1.3], cell: .027, bare: [[0, -.75, .95, .48], [0, .10, .8, .42], [0, .85, .6, .34]], eyes: [], floor: -1.5, top: 1.2, sides: 8, calm: 1 },
+  /* late: came after the first links were sent. Forms that turn into each other, and the zoom from eye to eye, pass these by unless one begins with them */
+  bottle: { label: 'Bottle', f: bottle, lo: [-1.15, -1.6, -1.15], hi: [1.15, 2.1, 1.15], cell: .027, bare: [[0, -.52, .70, .56], [0, 1.30, 0, .84]], eyes: [], floor: -1.5, top: .5, sides: 0, calm: 1, slim: 1, late: 1 },
+  swirl: { label: 'Whirlpool', f: swirl, lo: [-1.55, -1.6, -.95], hi: [1.55, 1.85, .85], cell: .026, bare: [[0, .22, .45, 1.08]], eyes: [[0, .22, .10, .225, 0, .02]], floor: -1.5, slim: 1, whirl: 1, late: 1 }
 };
+export const formsFrom = (id, ok = () => true) => Object.keys(HOSTS).filter(k => ok(HOSTS[k]) && (!HOSTS[k].late || HOSTS[id] && HOSTS[id].late));
 /* only in the city: taller, plainer houses that fill the streets between the landmarks */
 const tuck = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * p[0] + s * p[2], p[1], c * p[2] - s * p[0]]; };
 const holes = (p, n, r, y0, pitch, w, h, rows) => { const a = Math.atan2(p[0], p[2]), k = Math.PI * 2 / n, q = ((a + k / 2) % k + k) % k - k / 2, R = H(p[0], p[2]), u = Math.sin(q) * R, j = clamp(Math.round((p[1] - y0) / pitch), 0, rows - 1), v = p[1] - y0 - j * pitch; return max(max(H(u, max(v, 0)) - w, -h - v), r - R); };
@@ -349,7 +365,7 @@ export function libraryHost(id, rough) {
   const key = id + (rough || ''); if (cache[key]) return cache[key];
   const h = HOSTS[id] || HOUSES[id], m = surfaceNets(h.f, h.lo, h.hi, h.cell * (rough || 1));
   const field = rough && cache[id] ? cache[id].field : new Field().fill(h.f);
-  return cache[key] = { id, label: h.label, mesh: hollows(dress(m, () => zone(Z.ORN, 1)), field), field, sampler: sampler(m.pos, m.idx), bare: h.bare, whorls: h.whorls, eyes: h.eyes, floor: h.floor, top: h.top, sides: h.sides || 0, calm: h.calm };
+  return cache[key] = { id, label: h.label, mesh: hollows(dress(m, () => zone(Z.ORN, 1)), field), field, sampler: sampler(m.pos, m.idx), bare: h.bare, whorls: h.whorls, eyes: h.eyes, floor: h.floor, top: h.top, sides: h.sides || 0, calm: h.calm, slim: h.slim, whirl: h.whirl };
 }
 
 /* ── imported meshes ── */
